@@ -12,7 +12,11 @@ public interface OrderMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "orderNumber", ignore = true)
     @Mapping(target = "orderStatus", ignore = true)
+    @Mapping(target = "totalAmount", ignore = true)
     Order toEntity(OrderRequest orderRequest);
 
+    @Mapping(target = "customerResponseDto", ignore = true)
+    @Mapping(target = "inventoryResponseDto", ignore = true)
+    @Mapping(target = "productResponseDto", ignore = true)
     OrderResponse toResponse(Order order);
 }

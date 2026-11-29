@@ -43,6 +43,8 @@ public interface ProductService {
 
         public Resource serveFile(@PathVariable String id) throws IOException;
 
+        ProductResponseDto reduceStock(String id, Integer quantity);
+
 
 
 }

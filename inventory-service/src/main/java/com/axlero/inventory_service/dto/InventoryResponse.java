@@ -11,7 +11,6 @@ import lombok.NoArgsConstructor;
 public class InventoryResponse {
     private String id;
     private String skuCode;
-    private boolean inStock;
     private Integer availableQuantity;
 
 }

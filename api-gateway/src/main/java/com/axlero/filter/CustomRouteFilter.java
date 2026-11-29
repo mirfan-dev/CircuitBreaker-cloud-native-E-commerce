@@ -3,29 +3,24 @@ package com.axlero.filter;
 
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
-import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 
-import reactor.core.publisher.Mono;
-
 @Component
-public class CustomRouteFilter extends AbstractGatewayFilterFactory<Object>{
-    public CustomRouteFilter() {
-        super(Object.class);
+public class CustomRouteFilter
+        extends AbstractGatewayFilterFactory<CustomRouteFilter.Config> {
+
+    private final JwtGatewayFilter jwtGatewayFilter;
+
+    public CustomRouteFilter(JwtGatewayFilter jwtGatewayFilter) {
+        super(Config.class);
+        this.jwtGatewayFilter = jwtGatewayFilter;
     }
 
     @Override
-    public GatewayFilter apply(Object config) {
+    public GatewayFilter apply(Config config) {
+        return jwtGatewayFilter;
+    }
 
-        return (exchange, chain) ->{
-            System.out.println("Route filter: Before routing");
-            ServerHttpRequest request = exchange.getRequest().mutate().header("X-Route-Header", "Added-By-Gateway")
-                    .build();
-            return chain.filter(
-                    exchange.mutate().request(request).build()
-            ).then(Mono.fromRunnable(() -> {
-                System.out.println("Route filter: After routing");
-            }));
-        };
+    public static class Config {
     }
 }

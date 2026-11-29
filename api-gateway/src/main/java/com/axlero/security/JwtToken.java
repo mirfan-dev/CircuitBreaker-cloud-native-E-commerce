@@ -1,3 +1,4 @@
+
 package com.axlero.security;
 
 import io.jsonwebtoken.Claims;
@@ -8,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 
 @Component
 public class JwtToken {
@@ -18,11 +20,15 @@ public class JwtToken {
     private SecretKey key;
 
     @PostConstruct
-    public void init(){
-        this.key= Keys.hmacShaKeyFor(secret.getBytes());
+    public void init() {
+        this.key = Keys.hmacShaKeyFor(
+                secret.getBytes(StandardCharsets.UTF_8)
+        );
     }
 
-    public Claims extractClaims(String token){
+    // Extract and validate claims
+    public Claims extractClaims(String token) {
+
         return Jwts.parser()
                 .verifyWith(key)
                 .build()
@@ -30,20 +36,29 @@ public class JwtToken {
                 .getPayload();
     }
 
-    public boolean validateToken(String token){
-        try{
+    // Validate JWT
+    public boolean validateToken(String token) {
+        try {
             extractClaims(token);
             return true;
-        }catch (Exception e){
+        } catch (Exception e) {
             return false;
         }
     }
 
-    public String getUserId(String token){
+
+    // Extract User ID
+    public String getUserId(String token) {
         return extractClaims(token).getSubject();
     }
 
-    public String getRole(String token){
-        return extractClaims(token).get("role",String.class);
+    // Extract Role
+    public String getRole(String token) {
+        return extractClaims(token).get("role", String.class);
+    }
+
+    // Extract Email
+    public String getEmail(String token) {
+        return extractClaims(token).get("email", String.class);
     }
 }
