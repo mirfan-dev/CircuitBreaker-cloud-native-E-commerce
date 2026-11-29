@@ -112,4 +112,12 @@ public class ProductController {
                 .contentType(mediaType)
                 .body(resource);
     }
+
+    @PutMapping("/{id}/reduce-stock")
+    public ResponseEntity<ProductResponseDto> reduceStock(
+            @PathVariable String id,
+            @RequestParam Integer quantity) {
+
+        return ResponseEntity.ok(productService.reduceStock(id, quantity));
+    }
 }

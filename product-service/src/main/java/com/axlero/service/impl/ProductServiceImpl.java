@@ -198,6 +198,21 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
+    @Override
+    @Transactional
+    public ProductResponseDto reduceStock(String id, Integer quantity) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
+
+        Integer currentQuantity = product.getQuantity() != null ? product.getQuantity() : 0;
+        if (currentQuantity < quantity) {
+            throw new IllegalArgumentException("Insufficient stock for product: " + id + ". Available: " + currentQuantity + ", Requested: " + quantity);
+        }
+        product.setQuantity(currentQuantity - quantity);
+        Product saved = productRepository.save(product);
+        return productMapper.toResponseDto(saved);
+    }
+
 
     private void validateDiscount(ProductRequestDto dto) {
         if (dto.getDiscountPrice() != null

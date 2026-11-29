@@ -33,7 +33,7 @@ public class ProductRequestDto {
 
     private String categoryId;
 
-    private String userId;
+
 
 
 }
