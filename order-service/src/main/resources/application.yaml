@@ -19,19 +19,6 @@ spring:
         format_sql: true
         dialect: org.hibernate.dialect.MySQLDialect
 
-  kafka:
-    bootstrap-servers: localhost:9092
-    producer:
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
-      acks: all
-      properties:
-        "[enable.idempotence]": true
-        "[max.in.flight.requests.per.connection]": 5
-        reties: 10
-        "[delivery.timeout.ms]": 120000
-        "[request.timeout.ms]": 30000
-        "[compression.type]": lz4
 
 eureka:
   client:

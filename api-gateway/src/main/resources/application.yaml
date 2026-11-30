@@ -41,7 +41,7 @@ spring:
             - CustomRouteFilter
 
         - id: ORDER-SERVICE
-          uri: lb://ORDER-SERVICE
+          uri: lb://order-service
           predicates:
             - Path=/api/order/**
           filters:
@@ -71,7 +71,7 @@ spring:
             - RewritePath=/service-docs/inventory-service, /v3/api-docs
 
         - id: ORDER-SERVICE-DOCS
-          uri: lb://ORDER-SERVICE
+          uri: lb://order-service
           predicates:
             - Path=/service-docs/order-service
           filters:

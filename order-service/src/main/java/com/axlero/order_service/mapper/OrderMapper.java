@@ -1,22 +1,22 @@
+
 package com.axlero.order_service.mapper;
 
-import com.axlero.order_service.dto.OrderRequest;
-import com.axlero.order_service.dto.OrderResponse;
-import com.axlero.order_service.entity.Order;
+import com.axlero.order_service.dto.OrderRequestDTO;
+import com.axlero.order_service.dto.OrderResponseDTO;
+import com.axlero.order_service.entity.Orders;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
 @Mapper(componentModel = "spring")
 public interface OrderMapper {
 
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "orderNumber", ignore = true)
-    @Mapping(target = "orderStatus", ignore = true)
+    @Mapping(target = "orderId", ignore = true)
+    @Mapping(target = "orderDate", ignore = true)
     @Mapping(target = "totalAmount", ignore = true)
-    Order toEntity(OrderRequest orderRequest);
+    @Mapping(target = "status", ignore = true)
+    Orders toEntity(OrderRequestDTO orderRequest);
 
     @Mapping(target = "customerResponseDto", ignore = true)
-    @Mapping(target = "inventoryResponseDto", ignore = true)
-    @Mapping(target = "productResponseDto", ignore = true)
-    OrderResponse toResponse(Order order);
+    @Mapping(target = "items", ignore = true)
+    OrderResponseDTO toResponse(Orders order);
 }

@@ -28,7 +28,9 @@ public class ProductResponseDto {
 
     private Double discountPercentage;
 
-    private Integer quantity;
+    private Integer stockQuantity;
+
+    private Boolean inStock;
 
     private String brand;
 

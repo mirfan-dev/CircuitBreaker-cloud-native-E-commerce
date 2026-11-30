@@ -13,8 +13,13 @@ import com.axlero.repository.CustomerRepository;
 import com.axlero.security.JwtToken;
 import com.axlero.service.CustomerService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -68,11 +73,17 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
-    public List<CustomerResponseDto> getAllCustomers() {
-        return customerRepository.findAll()
-                .stream()
-                .map(customerMapper::toResponse)
-                .toList();
+    public Page<CustomerResponseDto> getAllCustomer(int pageNumber, int pageSize, String sortBy, String sortDir) {
+        Sort sort = (sortDir.equalsIgnoreCase("desc")) ?
+                (Sort.by(sortBy).descending()) :
+                (Sort.by(sortBy).ascending());
+
+        // pageNumber default starts from 0
+        Pageable pageable = PageRequest.of(pageNumber, pageSize, sort);
+
+        Page<Customer> page = customerRepository.findAll(pageable);
+
+        return page.map(customer->customerMapper.toResponse(customer));
     }
 
     @Override
@@ -100,4 +111,15 @@ public class CustomerServiceImpl implements CustomerService {
         }
         customerRepository.deleteById(id);
     }
+
+
+    @Override
+    @Transactional
+    public List<CustomerResponseDto> searchCustomer(String keyword) {
+        List<Customer> customers =
+                customerRepository.searchCustomer(keyword);
+        return customers.stream()
+                .map(customer -> customerMapper.toResponse(customer)).toList();
+    }
+
 }

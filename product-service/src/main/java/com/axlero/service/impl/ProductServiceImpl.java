@@ -138,26 +138,9 @@ public class ProductServiceImpl implements ProductService {
                 .map(productMapper::toResponseDto);
     }
 
-    // ADVANCED FILTER
-    @Override
-    public Page<ProductResponseDto> advanceFilter(String keyword,
-                                                  String categoryId,
-                                                  Double minPrice,
-                                                  Double maxPrice,
-                                                  int page,
-                                                  int size,
-                                                  String sortBy,
-                                                  String sortDir) {
 
-        Sort sort = sortDir.equalsIgnoreCase("asc")? Sort.by(sortBy).ascending(): Sort.by(sortBy).descending();
-        Pageable pageable = PageRequest.of(page, size, sort);
 
-        // Normalize blank keyword -> null so the JPQL "IS NULL" branch works.
-        String kw = (keyword == null || keyword.isBlank()) ? null : keyword;
 
-        return productRepository.advanceFilter(kw, categoryId, minPrice, maxPrice, pageable)
-                .map(productMapper::toResponseDto);
-    }
 
     @Override
     @Transactional
@@ -200,15 +183,11 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional
-    public ProductResponseDto reduceStock(String id, Integer quantity) {
+    public ProductResponseDto updateStock(String id, Integer quantity) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
 
-        Integer currentQuantity = product.getQuantity() != null ? product.getQuantity() : 0;
-        if (currentQuantity < quantity) {
-            throw new IllegalArgumentException("Insufficient stock for product: " + id + ". Available: " + currentQuantity + ", Requested: " + quantity);
-        }
-        product.setQuantity(currentQuantity - quantity);
+        product.setStockQuantity(product.getStockQuantity() + quantity);
         Product saved = productRepository.save(product);
         return productMapper.toResponseDto(saved);
     }
