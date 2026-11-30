@@ -30,20 +30,12 @@ public interface ProductService {
                                                 int page,
                                                 int size);
 
-        Page<ProductResponseDto> advanceFilter(String keyword,
-                                               String categoryId,
-                                               Double minPrice,
-                                               Double maxPrice,
-                                               int page,
-                                               int size,
-                                               String sortBy,
-                                               String sortDir);
 
         ProductResponseDto uploadImage(String productId, MultipartFile file) throws IOException;
 
         public Resource serveFile(@PathVariable String id) throws IOException;
 
-        ProductResponseDto reduceStock(String id, Integer quantity);
+        ProductResponseDto updateStock(String id, Integer quantity);
 
 
 

@@ -2,6 +2,8 @@ package com.axlero.service;
 
 import com.axlero.dto.CategoryRequestDto;
 import com.axlero.dto.CategoryResponseDto;
+import com.axlero.dto.ProductResponseDto;
+import org.springframework.data.domain.Page;
 
 import java.util.List;
 
@@ -15,5 +17,5 @@ public interface CategoryService {
 
     CategoryResponseDto getCategoryById(String id);
 
-    List<CategoryResponseDto> getAllCategory();
+    Page<CategoryResponseDto> getAllCategory(int page, int size, String sortBy, String sortDir);
 }

@@ -8,6 +8,9 @@ import com.axlero.mapper.CategoryMapper;
 import com.axlero.repository.CategoryRepository;
 import com.axlero.service.CategoryService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -86,10 +89,10 @@ public class CategoryServiceImpl implements CategoryService {
 
     // ------------------------------------------------------------------ GET ALL
     @Override
-    public List<CategoryResponseDto> getAllCategory() {
-        return categoryRepository.findAll(Sort.by("name").ascending())
-                .stream()
-                .map(categoryMapper::toResponseDto)
-                .toList();
+    public Page<CategoryResponseDto> getAllCategory(int page, int size, String sortBy, String sortDir) {
+        Sort sort = sortDir.equalsIgnoreCase("asc")? Sort.by(sortBy).ascending(): Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        return categoryRepository.findAll(pageable)
+                .map(categoryMapper::toResponseDto);
     }
 }

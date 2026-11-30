@@ -75,19 +75,6 @@ public class ProductController {
         return productService.filterProducts(categoryId, minPrice, maxPrice, page, size);
     }
 
-    @GetMapping("/advanced-filter")
-    public Page<ProductResponseDto> advancedFilter(
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String categoryId,
-            @RequestParam(required = false) Double minPrice,
-            @RequestParam(required = false) Double maxPrice,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "name") String sortBy,
-            @RequestParam(defaultValue = "asc") String sortDir) {
-        return productService.advanceFilter(keyword, categoryId, minPrice, maxPrice,
-                page, size, sortBy, sortDir);
-    }
 
     @PostMapping(value = "/upload-image/{productId}")
     public ResponseEntity<ProductResponseDto> uploadImage(
@@ -118,6 +105,6 @@ public class ProductController {
             @PathVariable String id,
             @RequestParam Integer quantity) {
 
-        return ResponseEntity.ok(productService.reduceStock(id, quantity));
+        return ResponseEntity.ok(productService.updateStock(id, quantity));
     }
 }

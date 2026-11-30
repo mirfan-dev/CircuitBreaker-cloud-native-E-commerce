@@ -1,3 +1,4 @@
+
 package com.axlero.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -10,8 +11,9 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 @Entity
-@Setter
+@Table(name = "products")
 @Getter
+@Setter
 @AllArgsConstructor
 @NoArgsConstructor
 public class Product {
@@ -30,7 +32,9 @@ public class Product {
 
     private Double discountPrice;
 
-    private Integer quantity;
+    private Integer stockQuantity;
+
+    private Boolean inStock;
 
     private String brand;
 
@@ -41,31 +45,44 @@ public class Product {
     @JsonIgnore
     private Category category;
 
-
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
 
     @PrePersist
-    public void onCreate(){
-        createdAt = LocalDateTime.now();
-        updatedAt= LocalDateTime.now();
+    public void onCreate() {
+        LocalDateTime now = LocalDateTime.now();
+
+        createdAt = now;
+        updatedAt = now;
+
+        updateStockStatus();
     }
 
     @PreUpdate
-    public void onUpdate(){
+    public void onUpdate() {
         updatedAt = LocalDateTime.now();
+
+        updateStockStatus();
     }
 
     @Transient
     public Double getDiscountPercentage() {
+
         if (price == null || price <= 0
                 || discountPrice == null
                 || discountPrice >= price) {
             return 0.0;
         }
-        double pct = ((price - discountPrice) / price) * 100.0;
-        return Math.round(pct * 100.0) / 100.0;
+
+        double percentage =
+                ((price - discountPrice) / price) * 100.0;
+
+        return Math.round(percentage * 100.0) / 100.0;
     }
 
+    private void updateStockStatus() {
+        this.inStock =
+                this.stockQuantity != null && this.stockQuantity > 0;
+    }
 }

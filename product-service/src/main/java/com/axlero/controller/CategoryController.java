@@ -5,6 +5,7 @@ import com.axlero.dto.CategoryResponseDto;
 import com.axlero.service.CategoryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -49,7 +50,14 @@ public class CategoryController {
 
     // GET ALL
     @GetMapping
-    public ResponseEntity<List<CategoryResponseDto>> getAllCategory() {
-        return ResponseEntity.ok(categoryService.getAllCategory());
+    public ResponseEntity<Page<CategoryResponseDto>> getAllCategory(
+            @RequestParam(defaultValue = "0") int pageNumber,
+            @RequestParam(defaultValue = "10") int pageSize,
+            @RequestParam(defaultValue = "orderDate") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir) {
+
+        return ResponseEntity.ok(
+                categoryService.getAllCategory(pageNumber, pageSize, sortBy, sortDir)
+        );
     }
 }
