@@ -70,7 +70,7 @@ const ViewUserProfile = () => {
         setUser({
           content: list,
           totalElements: list.length,
-          totalPages: 1,
+          totalPages: list.length > 0 ? 1 : 0,
           number: 0,
           first: true,
           last: true,
@@ -98,7 +98,6 @@ const ViewUserProfile = () => {
   return (
     <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-        {/* Header & Search Section */}
         <div className="p-4 sm:p-6 border-b border-gray-100 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -116,7 +115,6 @@ const ViewUserProfile = () => {
             </p>
           </div>
 
-          {/* Mobile-Friendly Search Bar */}
           <form
             onSubmit={searchUsers}
             className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto"
@@ -164,7 +162,6 @@ const ViewUserProfile = () => {
           </form>
         </div>
 
-        {/* Loading Spinner */}
         {loading && (
           <div className="flex flex-col items-center justify-center py-16 space-y-3">
             <div className="h-9 w-9 animate-spin rounded-full border-3 border-blue-600 border-t-transparent" />
@@ -174,10 +171,8 @@ const ViewUserProfile = () => {
           </div>
         )}
 
-        {/* Users Table */}
         {!loading && user?.content?.length > 0 && (
           <>
-            {/* Mobile scroll indicator */}
             <div className="px-4 pt-3 pb-1 text-[11px] font-medium text-gray-400 sm:hidden">
               Swipe left/right on the table to view all details →
             </div>
@@ -189,8 +184,8 @@ const ViewUserProfile = () => {
                     <th className="px-3.5 py-3.5 whitespace-nowrap">#SN</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">Name</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">Email</th>
-                    <th className="px-3.5 py-3.5 whitespace-nowrap">Gender</th>
-                    <th className="px-3.5 py-3.5 whitespace-nowrap">About</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">Phone</th>
+                    <th className="px-3.5 py-3.5 whitespace-nowrap">Role</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">CreatedAt</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">UpdatedAt</th>
                     <th className="px-3.5 py-3.5 whitespace-nowrap">Action</th>
@@ -209,12 +204,14 @@ const ViewUserProfile = () => {
               </table>
             </div>
 
-            {/* Responsive Pagination */}
             {totalPages > 1 && (
               <div className="px-4 sm:px-6 py-4 border-t border-gray-100 bg-gray-50/50 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <span className="text-xs font-medium text-gray-500">
-                  Page <span className="font-bold text-gray-800">{currentPage + 1}</span> of{" "}
-                  <span className="font-bold text-gray-800">{totalPages}</span>
+                  Page{" "}
+                  <span className="font-bold text-gray-800">
+                    {currentPage + 1}
+                  </span>{" "}
+                  of <span className="font-bold text-gray-800">{totalPages}</span>
                 </span>
 
                 <div className="flex flex-wrap items-center justify-center gap-1.5 w-full sm:w-auto">
@@ -238,7 +235,6 @@ const ViewUserProfile = () => {
                     Previous
                   </button>
 
-                  {/* Page numbers (hidden on ultra-small screens to prevent overflow) */}
                   <div className="hidden md:flex items-center gap-1">
                     {[...Array(totalPages)].map((_, item) => (
                       <button
@@ -285,7 +281,6 @@ const ViewUserProfile = () => {
           </>
         )}
 
-        {/* Empty / Not Found State */}
         {!loading && (!user || !user.content || user.content.length === 0) && (
           <div className="py-16 px-4 text-center">
             <div className="mx-auto w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center text-gray-400 mb-3">

@@ -1,24 +1,18 @@
 package com.axlero.order_service.dto;
-
-
-
-
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
+import lombok.*;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+@Getter
+@Setter
 @AllArgsConstructor
 @NoArgsConstructor
-@Data
+@Builder
 public class CartResponseDto {
     private String cartId;
     private Date createdAt;
     private String customerId;
+    @Builder.Default
     private List<CartItemRequestDto> items = new ArrayList<>();
 }
-
-

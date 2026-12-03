@@ -40,7 +40,7 @@ public class JwtGatewayFilter implements GatewayFilter, Ordered {
 
 
 
-        if (isPublicUrl(path)) {
+        if (isPublicRequest(path,method)) {
             return chain.filter(exchange);
         }
 
@@ -54,15 +54,15 @@ public class JwtGatewayFilter implements GatewayFilter, Ordered {
         }
 
         String role = jwtToken.getRole(token);
+        String userId = jwtToken.getUserId(token);
 
         if (role != null && role.startsWith("ROLE_")) {
             role = role.substring(5);
         }
-        if(!isAuthorized(role, path, method)) {
+        if(!isAuthorized(role, path,userId, method)) {
             return forbidden(exchange);
         }
 
-        String userId = jwtToken.getUserId(token);
         ServerHttpRequest mutated = exchange.getRequest().mutate()
                 .header("X-User-Id", userId)
                 .header("X-User-Role", role)
@@ -75,13 +75,19 @@ public class JwtGatewayFilter implements GatewayFilter, Ordered {
         return -1;
     }
 
-    private boolean isPublicUrl(String path) {
-
-        return Arrays.stream(AppConstant.PUBLIC_URLS)
+    private boolean isPublicRequest(String path, String method) {
+        boolean matchesPublicUrls = Arrays.stream(AppConstant.PUBLIC_URLS)
                 .map(PATH_PATTERN_PARSER::parse)
-                .anyMatch(pattern ->
-                        pattern.matches(PathContainer.parsePath(path))
-                );
+                .anyMatch(pattern -> pattern.matches(PathContainer.parsePath(path)));
+
+        if (matchesPublicUrls) {
+            return true;
+        }
+        if (HttpMethod.GET.matches(method)) {
+            return path.startsWith("/api/products") || path.startsWith("/api/categories");
+        }
+
+        return false;
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange){
@@ -96,22 +102,48 @@ public class JwtGatewayFilter implements GatewayFilter, Ordered {
 
     private static final Map<String, Map<String, List<String>>> ROLE_API_PERMISSION = Map.of(
             "ADMIN", Map.of(
-                    "GET",    List.of("/api/products", "/api/categories", "/api/order","/api/users","/api/cart"),
-                    "POST",   List.of("/api/products", "/api/categories", "/api/inventory","/api/products/upload-image","/api/cart"),
-                    "PUT",    List.of("/api/products", "/api/categories","/api/cart"),
-                    "DELETE", List.of("/api/products", "/api/categories","/api/cart")
+                    "GET", List.of("/api/products", "/api/categories", "/api/order", "/api/users", "/api/cart"),
+                    "POST", List.of("/api/products", "/api/categories", "/api/cart", "/api/order"),
+                    "PUT", List.of("/api/products", "/api/categories", "/api/users", "/api/cart"),
+                    "PATCH", List.of("/api/order"),
+                    "DELETE", List.of("/api/products", "/api/categories", "/api/users", "/api/cart")
             ),
             "USER", Map.of(
-                    "GET",  List.of("/api/products", "/api/categories", "/api/inventory"),
-                    "POST", List.of("/api/order")
+                    "GET", List.of("/api/products", "/api/categories", "/api/order", "/api/cart", "/api/users"),
+                    "POST", List.of("/api/cart", "/api/order"),
+                    "PUT", List.of("/api/users"),
+                    "DELETE", List.of("/api/cart")
             )
     );
 
-    private boolean isAuthorized(String role, String path, String method) {
-        Map<String, List<String>> permission  = ROLE_API_PERMISSION.get(role);
-        if(permission == null) return false;
+    private boolean isAuthorized(String role, String userId, String path, String method) {
+        Map<String, List<String>> permission = ROLE_API_PERMISSION.get(role);
+        if (permission == null) {
+            return false;
+        }
         List<String> allowedPaths = permission.get(method);
-        if(allowedPaths==null) return false;
-        return allowedPaths.stream().anyMatch(path:: startsWith);
+        if (allowedPaths == null || allowedPaths.stream().noneMatch(path::startsWith)) {
+            return false;
+        }
+
+        if ("USER".equals(role)) {
+            if (path.startsWith("/api/users")) {
+                return path.equals("/api/users/" + userId);
+            }
+            if (path.startsWith("/api/cart")) {
+                return path.equals("/api/cart/" + userId)
+                        || path.startsWith("/api/cart/" + userId + "/");
+            }
+            if (path.startsWith("/api/order")) {
+                if (path.equals("/api/order/all")) {
+                    return false;
+                }
+                if (path.startsWith("/api/order/customer/")) {
+                    return path.equals("/api/order/customer/" + userId);
+                }
+            }
+        }
+
+        return true;
     }
 }

@@ -1,4 +1,3 @@
-
 import { publicAxios, privateAxios } from "./axios.service";
 
 // LOGIN CUSTOMER
@@ -23,13 +22,12 @@ export const getAllCustomers = async (
   const response = await privateAxios.get("/api/users/all", {
     params: { pageNumber, pageSize, sortBy, sortDir },
   });
-
   return response.data;
 };
 
 // GET CUSTOMER BY ID
 export const getCustomerById = async (id) => {
-  const response = await publicAxios.get(`/api/users/${id}`);
+  const response = await privateAxios.get(`/api/users/${id}`);
   return response.data;
 };
 
@@ -43,12 +41,12 @@ export const searchCustomers = async (keywords) => {
 
 // UPDATE CUSTOMER
 export const updateCustomer = async (id, customerData) => {
-  const response = await publicAxios.put(`/api/users/${id}`, customerData);
+  const response = await privateAxios.put(`/api/users/${id}`, customerData);
   return response.data;
 };
 
 // DELETE CUSTOMER
 export const deleteCustomer = async (id) => {
-  const response = await publicAxios.delete(`/api/users/${id}`);
+  const response = await privateAxios.delete(`/api/users/${id}`);
   return response.data;
 };

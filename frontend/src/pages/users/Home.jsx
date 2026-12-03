@@ -1,11 +1,18 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { getAllProduct, searchProduct } from "../../services/product.service";
-import { getProductImageUrl } from "../../services/helper.service";
-import { FiSearch, FiShoppingBag, FiTag } from "react-icons/fi";
+import { getProductImageUrl, stripHtml } from "../../services/helper.service";
+import { FiSearch, FiShoppingBag, FiShoppingCart } from "react-icons/fi";
 import { toast } from "react-toastify";
+import CartContext from "../../context/CartContext";
 
 const Home = () => {
-  const [productsData, setProductsData] = useState({ content: [], totalPages: 0, number: 0 });
+  const { addItem } = useContext(CartContext);
+  const [productsData, setProductsData] = useState({
+    content: [],
+    totalPages: 0,
+    number: 0,
+  });
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(0);
@@ -15,13 +22,16 @@ const Home = () => {
     try {
       let data;
       if (query.trim() !== "") {
-        data = await searchProduct(query, pageNo, 9);
+        const list = await searchProduct(query.trim());
+        const items = Array.isArray(list) ? list : list?.content || [];
+        data = { content: items, totalPages: 1, number: 0 };
       } else {
-        data = await getAllProduct(pageNo, 9, "name", "asc");
+        data = await getAllProduct(pageNo, 9, "addedDate", "desc");
       }
-      setProductsData(data);
-      setPage(data.number || 0);
+      setProductsData(data || { content: [], totalPages: 0, number: 0 });
+      setPage(data?.number || 0);
     } catch (err) {
+      console.error("Failed to fetch products:", err);
       toast.error("Failed to fetch products");
     } finally {
       setLoading(false);
@@ -45,7 +55,9 @@ const Home = () => {
           <span className="text-xs font-semibold uppercase tracking-wider bg-white/20 px-2.5 py-1 rounded-full">
             E-Commerce Store
           </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold mt-2">Explore Products</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold mt-2">
+            Explore Products
+          </h1>
           <p className="text-xs sm:text-sm text-blue-100 mt-1 max-w-md">
             Browse our catalog, check live stock, and discover great prices.
           </p>
@@ -67,7 +79,7 @@ const Home = () => {
       {/* Loading Indicator */}
       {loading && (
         <div className="flex justify-center items-center py-16">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600" />
         </div>
       )}
 
@@ -75,69 +87,106 @@ const Home = () => {
       {!loading && (!productsData.content || productsData.content.length === 0) && (
         <div className="text-center py-16 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
           <FiShoppingBag className="mx-auto h-12 w-12 text-gray-400" />
-          <p className="mt-2 text-sm font-semibold text-gray-700">No products found</p>
-          <p className="text-xs text-gray-500 mt-0.5">Try searching for another keyword.</p>
+          <p className="mt-2 text-sm font-semibold text-gray-700">
+            No products found
+          </p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Try searching for another keyword.
+          </p>
         </div>
       )}
 
-      {/* Products Grid (1 Col Mobile, 2 Col Tablet, 3 Col Desktop) */}
+      {/* Products Grid */}
       {!loading && productsData.content?.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {productsData.content.map((prod) => (
-            <div
-              key={prod.id}
-              className="bg-white rounded-2xl border border-gray-200 shadow-xs hover:shadow-md transition-shadow flex flex-col overflow-hidden"
-            >
-              {/* Product Image */}
-              <div className="relative h-48 bg-gray-100 flex items-center justify-center overflow-hidden">
-                <img
-                  src={getProductImageUrl(prod.id)}
-                  alt={prod.name}
-                  onError={(e) => {
-                    e.target.src = "https://placehold.co/400x300?text=Product";
-                  }}
-                  className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
-                />
-                <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs text-[10px] font-bold px-2 py-0.5 rounded-full text-gray-700 shadow-xs">
-                  {prod.brand || "Generic"}
-                </span>
-                <span
-                  className={`absolute top-3 right-3 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs ${
-                    prod.inStock
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-rose-100 text-rose-800"
-                  }`}
+          {productsData.content.map((prod) => {
+            const isInStock = prod.inStock && (prod.stockQuantity ?? 0) > 0;
+            const displayPrice = prod.discountPrice ?? prod.price;
+
+            return (
+              <div
+                key={prod.id}
+                className="bg-white rounded-2xl border border-gray-200 shadow-xs hover:shadow-md transition-shadow flex flex-col overflow-hidden"
+              >
+                {/* Product Image */}
+                <Link
+                  to={`/store/product/${prod.id}`}
+                  className="relative h-48 bg-gray-100 flex items-center justify-center overflow-hidden"
                 >
-                  {prod.inStock ? `In Stock (${prod.stockQuantity})` : "Out of stock"}
-                </span>
-              </div>
+                  <img
+                    src={getProductImageUrl(prod.id)}
+                    alt={prod.title}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src =
+                        "https://placehold.co/400x300?text=Product";
+                    }}
+                    className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                  />
+                  {prod.category?.title && (
+                    <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs text-[10px] font-bold px-2 py-0.5 rounded-full text-gray-700 shadow-xs">
+                      {prod.category.title}
+                    </span>
+                  )}
+                  <span
+                    className={`absolute top-3 right-3 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs ${
+                      isInStock
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-rose-100 text-rose-800"
+                    }`}
+                  >
+                    {isInStock
+                      ? `In Stock (${prod.stockQuantity})`
+                      : "Out of stock"}
+                  </span>
+                </Link>
 
-              {/* Product Info */}
-              <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                <div>
-                  <h3 className="font-bold text-gray-900 text-base line-clamp-1">{prod.name}</h3>
-                  <p className="text-xs text-gray-500 line-clamp-2 mt-1">
-                    {prod.description || "No description provided."}
-                  </p>
-                </div>
-
-                <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
+                {/* Product Info */}
+                <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
                   <div>
-                    <span className="text-xs text-gray-400 block">Price</span>
-                    <span className="text-lg font-extrabold text-gray-900">₹{prod.price}</span>
+                    <Link to={`/store/product/${prod.id}`}>
+                      <h3 className="font-bold text-gray-900 text-base line-clamp-1 hover:text-blue-600">
+                        {prod.title}
+                      </h3>
+                    </Link>
+                    <p className="text-xs text-gray-500 line-clamp-2 mt-1">
+                      {stripHtml(prod.description) ||
+                        "No description provided."}
+                    </p>
                   </div>
 
-                  <button
-                    disabled={!prod.inStock}
-                    onClick={() => toast.info(`Order feature for ${prod.name} selected!`)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <FiShoppingBag size={14} /> Buy Now
-                  </button>
+                  <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs text-gray-400 block">Price</span>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-lg font-extrabold text-gray-900">
+                          ₹{displayPrice}
+                        </span>
+                        {Number(prod.discountPercentage) > 0 && (
+                          <span className="text-xs text-gray-400 line-through">
+                            ₹{prod.price}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!isInStock}
+                      onClick={() =>
+                        addItem(1, prod.id, () =>
+                          toast.success(`${prod.title} added to cart!`)
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <FiShoppingCart size={14} /> Add to Cart
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -149,6 +198,7 @@ const Home = () => {
           </span>
           <div className="flex gap-2">
             <button
+              type="button"
               disabled={page === 0}
               onClick={() => fetchProducts(page - 1, keyword)}
               className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg disabled:opacity-40"
@@ -156,6 +206,7 @@ const Home = () => {
               Previous
             </button>
             <button
+              type="button"
               disabled={page + 1 >= productsData.totalPages}
               onClick={() => fetchProducts(page + 1, keyword)}
               className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg disabled:opacity-40"

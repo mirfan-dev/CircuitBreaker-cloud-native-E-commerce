@@ -1,28 +1,33 @@
 import React, { useContext } from "react";
 import { getProductImageUrl } from "../../services/helper.service";
 import { toast } from "react-toastify";
-import CartContext from "../../context/cartContext";
+import CartContext from "../../context/CartContext";
 
 const FALLBACK_IMAGE = "https://placehold.co/150x150?text=Product";
 
 const SingleCartItemView = ({ item }) => {
   const { addItem, removeItem } = useContext(CartContext);
 
-  if (!item?.product) return null;
+  const prod = item?.product;
+  const prodId = prod?.id || prod?.productId || item?.productId;
+  const cartItemId = item?.cartItemId || item?.id;
 
-  const prod = item.product;
-  const prodId = prod.id || prod.productId;
-  const cartItemId = item.cartItemId || item.id;
+  if (!item || !prodId) return null;
 
-  const unitPrice =
-    prod.discountPrice ??
-    prod.discountedPrice ??
-    (Number(prod.discountPercentage) > 0
-      ? Math.round(prod.price - (prod.price * prod.discountPercentage) / 100)
-      : prod.price);
+  const qty = Number(item.quantity) || 1;
+  const lineTotal = Number(item.totalPrice) || 0;
+  const unitPrice = prod
+    ? prod.discountPrice ??
+      prod.discountedPrice ??
+      (Number(prod.discountPercentage) > 0
+        ? Math.round(
+            (prod.price - (prod.price * prod.discountPercentage) / 100) * 100
+          ) / 100
+        : prod.price)
+    : Math.round((lineTotal / qty) * 100) / 100;
 
   const imageSrc =
-    prod.imageUrl && /^https?:\/\//i.test(prod.imageUrl)
+    prod?.imageUrl && /^https?:\/\//i.test(prod.imageUrl)
       ? prod.imageUrl
       : getProductImageUrl(prodId);
 
@@ -34,7 +39,7 @@ const SingleCartItemView = ({ item }) => {
           <div className="flex h-[70px] w-[70px] items-center justify-center rounded-xl border border-gray-100 bg-gray-50 p-1.5">
             <img
               src={imageSrc}
-              alt={prod.title || "Product"}
+              alt={prod?.title || "Product"}
               onError={(e) => {
                 e.currentTarget.onerror = null;
                 e.currentTarget.src = FALLBACK_IMAGE;
@@ -47,26 +52,26 @@ const SingleCartItemView = ({ item }) => {
         {/* Product Details */}
         <div className="min-w-0 flex-1">
           <h5 className="text-base font-semibold text-gray-800 line-clamp-2">
-            {prod.title}
+            {prod?.title || `Product (${prodId})`}
           </h5>
 
           <div className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
             <p className="mb-0">
-              <span className="font-bold text-gray-900">{item.quantity}</span>
+              <span className="font-bold text-gray-900">{qty}</span>
               <span className="ml-1 text-gray-500">Quantity</span>
             </p>
 
             <div>
               <span className="text-xs text-gray-500">Price :</span>
               <span className="ml-2 font-bold text-emerald-600">
-                ₹{unitPrice}
+                ₹{Number(unitPrice || 0).toFixed(2)}
               </span>
             </div>
 
             <div>
               <span className="text-xs text-gray-500">Total Price :</span>
               <span className="ml-2 font-bold text-blue-600">
-                ₹{item.totalPrice}
+                ₹{lineTotal.toFixed(2)}
               </span>
             </div>
           </div>
@@ -86,13 +91,11 @@ const SingleCartItemView = ({ item }) => {
             <button
               type="button"
               onClick={() => {
-                const increaseQuantity = item.quantity + 1;
+                const increaseQuantity = qty + 1;
                 addItem(increaseQuantity, prodId, () => {
-                  if (increaseQuantity > 1) {
-                    toast.success("Quantity increased", {
-                      position: "top-right",
-                    });
-                  }
+                  toast.success("Quantity increased", {
+                    position: "top-right",
+                  });
                 });
               }}
               className="rounded-lg bg-emerald-600 py-1.5 text-sm font-bold text-white transition hover:bg-emerald-700 active:scale-95"
@@ -103,10 +106,13 @@ const SingleCartItemView = ({ item }) => {
             <button
               type="button"
               onClick={() => {
-                const decreaseQuantity = item.quantity - 1;
+                const decreaseQuantity = qty - 1;
                 if (decreaseQuantity > 0) {
-                  toast.success("Quantity decreased");
-                  addItem(decreaseQuantity, prodId);
+                  addItem(decreaseQuantity, prodId, () => {
+                    toast.success("Quantity decreased", {
+                      position: "top-right",
+                    });
+                  });
                 } else {
                   toast.info("Quantity cannot be less than 1");
                 }

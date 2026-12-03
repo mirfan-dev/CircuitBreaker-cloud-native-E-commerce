@@ -12,10 +12,6 @@ export const getProductImageUrl = (productId) => {
   return `${BASE_URL}/api/products/${productId}/banner`;
 };
 
-export const getUserImageUrl = (userId) => {
-  return `${BASE_URL}/api/users/image/${userId}`;
-};
-
 export const formatDate = (instant) => {
   if (!instant) return "N/A";
   const date = new Date(instant);
@@ -27,4 +23,11 @@ export const formatDate = (instant) => {
     hour: "2-digit",
     minute: "2-digit",
   });
+};
+
+export const formatDates = formatDate;
+
+export const stripHtml = (html) => {
+  if (!html) return "";
+  return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 };

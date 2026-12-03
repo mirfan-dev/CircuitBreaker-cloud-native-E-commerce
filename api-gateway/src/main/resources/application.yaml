@@ -89,45 +89,7 @@ app:
     secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
 
 
-resilience4j:
-  circuitbreaker:
-    instances:
-      userService:
-        register-health-indicator: true
-        sliding-window-type: COUNT_BASED
-        sliding-window-size: 10
-        minimum-number-of-calls: 5
-        permitted-number-of-calls-in-half-open-state: 3
-        failure-rate-threshold: 50
-        wait-duration-in-open-state: 10s
-        automatic-transition-from-open-to-half-open-enabled: true
 
-      productService:
-        register-health-indicator: true
-        sliding-window-type: COUNT_BASED
-        sliding-window-size: 10
-        minimum-number-of-calls: 5
-        permitted-number-of-calls-in-half-open-state: 3
-        failure-rate-threshold: 50
-        wait-duration-in-open-state: 10s
-
-      inventoryService:
-        register-health-indicator: true
-        sliding-window-type: COUNT_BASED
-        sliding-window-size: 10
-        minimum-number-of-calls: 5
-        permitted-number-of-calls-in-half-open-state: 3
-        failure-rate-threshold: 50
-        wait-duration-in-open-state: 10s
-
-  timelimiter:
-    instances:
-      userService:
-        timeout-duration: 3s
-      productService:
-        timeout-duration: 3s
-      inventoryService:
-        timeout-duration: 3s
 
 springdoc:
   api-docs:

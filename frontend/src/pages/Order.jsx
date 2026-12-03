@@ -15,6 +15,7 @@ const statusBadgeClasses = {
   SHIPPED: "bg-purple-100 text-purple-800 border-purple-200",
   DELIVERED: "bg-emerald-100 text-emerald-800 border-emerald-200",
   CANCELLED: "bg-rose-100 text-rose-800 border-rose-200",
+  RETURNED: "bg-gray-100 text-gray-800 border-gray-200",
 };
 
 const Order = () => {
@@ -70,7 +71,6 @@ const Order = () => {
     }
   };
 
-  /* ---------------- VIEW ORDER DETAILS MODAL ---------------- */
   const viewOrderModal = () => {
     if (!show || !selectedOrder) return null;
 
@@ -109,14 +109,13 @@ const Order = () => {
               </div>
             )}
 
-            {/* Order & Customer Summary (No Address) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-gray-50 rounded-xl border border-gray-200">
               <div>
                 <span className="text-[11px] font-semibold uppercase text-gray-400 block">
                   Customer Name
                 </span>
                 <span className="font-bold text-gray-900">
-                  {customer?.name || "N/A"}
+                  {selectedOrder.billingName || customer?.name || "N/A"}
                 </span>
               </div>
 
@@ -134,7 +133,7 @@ const Order = () => {
                   Phone
                 </span>
                 <span className="font-medium text-gray-700">
-                  {customer?.phone || "N/A"}
+                  {selectedOrder.billingPhone || customer?.phone || "N/A"}
                 </span>
               </div>
 
@@ -182,41 +181,50 @@ const Order = () => {
 
               {items.length > 0 ? (
                 <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden bg-white">
-                  {items.map((item, idx) => (
-                    <div
-                      key={item.orderItemId || idx}
-                      className="p-3.5 flex items-center justify-between gap-3 hover:bg-gray-50/50"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={getProductImageUrl(item.productId)}
-                          alt={item.productId}
-                          onError={(e) => {
-                            e.currentTarget.src =
-                              "https://placehold.co/80x80?text=Item";
-                          }}
-                          className="w-12 h-12 rounded-lg object-cover bg-gray-100 border border-gray-200 shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <p className="font-semibold text-gray-900 truncate">
-                            Product ID: {item.productId}
+                  {items.map((item, idx) => {
+                    const qty = item.quantity || 0;
+                    const lineTotal =
+                      item.totalPrice ?? (item.price || 0) * qty;
+                    const unitPrice =
+                      item.price ?? (qty > 0 ? lineTotal / qty : 0);
+
+                    return (
+                      <div
+                        key={item.orderItemId || idx}
+                        className="p-3.5 flex items-center justify-between gap-3 hover:bg-gray-50/50"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={getProductImageUrl(item.productId)}
+                            alt={item.productId}
+                            onError={(e) => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.src =
+                                "https://placehold.co/80x80?text=Item";
+                            }}
+                            className="w-12 h-12 rounded-lg object-cover bg-gray-100 border border-gray-200 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-semibold text-gray-900 truncate">
+                              Product ID: {item.productId}
+                            </p>
+                            <span className="inline-block mt-1 px-2 py-0.5 text-[11px] font-semibold bg-gray-100 text-gray-700 rounded-md">
+                              Quantity: {qty}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <p className="font-bold text-gray-900">
+                            ₹ {Number(lineTotal).toFixed(2)}
                           </p>
-                          <span className="inline-block mt-1 px-2 py-0.5 text-[11px] font-semibold bg-gray-100 text-gray-700 rounded-md">
-                            Quantity: {item.quantity}
-                          </span>
+                          <p className="text-[11px] text-gray-400">
+                            ₹ {Number(unitPrice).toFixed(2)} each
+                          </p>
                         </div>
                       </div>
-
-                      <div className="text-right shrink-0">
-                        <p className="font-bold text-gray-900">
-                          ₹ {((item.price || 0) * (item.quantity || 0)).toFixed(2)}
-                        </p>
-                        <p className="text-[11px] text-gray-400">
-                          ₹ {(item.price || 0).toFixed(2)} each
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="text-xs text-gray-400 italic">
@@ -241,11 +249,9 @@ const Order = () => {
     );
   };
 
-  /* ---------------- MAIN VIEW ---------------- */
   return (
     <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-8">
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-4 sm:p-6 space-y-5">
-        {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-gray-100 pb-4">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
@@ -263,7 +269,6 @@ const Order = () => {
           )}
         </div>
 
-        {/* Not Logged In State */}
         {!isLogin ? (
           <div className="py-12 px-4 text-center bg-blue-50/50 rounded-2xl border border-blue-100 space-y-3">
             <h3 className="text-base sm:text-lg font-bold text-gray-900">
@@ -280,7 +285,6 @@ const Order = () => {
             </Link>
           </div>
         ) : loading ? (
-          /* Loading Spinner */
           <div className="flex flex-col items-center justify-center py-14 space-y-2">
             <div className="h-9 w-9 animate-spin rounded-full border-3 border-blue-600 border-t-transparent" />
             <p className="text-xs font-medium text-gray-400">
@@ -288,7 +292,6 @@ const Order = () => {
             </p>
           </div>
         ) : orders.length > 0 ? (
-          /* Orders List */
           <div className="space-y-4">
             {orders.map((o) => (
               <SingleOrderView
@@ -299,7 +302,6 @@ const Order = () => {
             ))}
           </div>
         ) : (
-          /* Empty Orders State */
           <div className="py-14 px-4 text-center bg-gray-50 rounded-2xl border border-dashed border-gray-200 space-y-2">
             <h3 className="text-sm sm:text-base font-bold text-gray-800">
               No orders found

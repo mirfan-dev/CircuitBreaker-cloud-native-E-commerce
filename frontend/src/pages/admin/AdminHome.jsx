@@ -1,44 +1,56 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { FiShoppingBag, FiBox, FiFolder, FiUsers, FiArrowRight } from "react-icons/fi";
+import {
+  FiShoppingBag,
+  FiBox,
+  FiFolder,
+  FiUsers,
+  FiArrowRight,
+  FiList,
+} from "react-icons/fi";
 
 const AdminHome = () => {
   const dashboardCards = [
     {
       title: "Orders Management",
-      description: "Inspect customer orders, track payments, and update order statuses.",
+      description:
+        "Inspect customer orders, track payments, and update order statuses.",
       icon: <FiShoppingBag size={24} />,
       link: "/admins/orders",
       badgeColor: "bg-blue-50 text-blue-600 border-blue-200",
       hoverBorder: "hover:border-blue-400",
     },
     {
-      title: "Products Catalog",
-      description: "Create new products, upload image banners, and manage stock quantities.",
+      title: "Add Product",
+      description:
+        "Create new products, upload image banners, and set pricing and stock.",
       icon: <FiBox size={24} />,
       link: "/admins/products",
       badgeColor: "bg-amber-50 text-amber-600 border-amber-200",
       hoverBorder: "hover:border-amber-400",
     },
     {
-      title: "Products Catalog",
-      description: "Create new products, upload image banners, and manage stock quantities.",
-      icon: <FiBox size={24} />,
-      link: "/admins/view-product",
-      badgeColor: "bg-amber-50 text-amber-600 border-amber-200",
-      hoverBorder: "hover:border-amber-400",
+      title: "View Products",
+      description:
+        "Search, inspect, edit, or delete products in your catalog.",
+      icon: <FiList size={24} />,
+      link: "/admins/view-products",
+      badgeColor: "bg-indigo-50 text-indigo-600 border-indigo-200",
+      hoverBorder: "hover:border-indigo-400",
     },
     {
       title: "Categories",
-      description: "Organize products into hierarchical categories for seamless store navigation.",
+      description:
+        "Create and manage product categories for store navigation.",
       icon: <FiFolder size={24} />,
-      link: "/admins/categories",
+      link: "/admins/view-categories",
       badgeColor: "bg-emerald-50 text-emerald-600 border-emerald-200",
       hoverBorder: "hover:border-emerald-400",
     },
     {
       title: "Customer Service",
-      description: "View registered users, search profiles, create, update, or remove accounts.",
+      description:
+        "View registered users, search profiles, or remove accounts.",
       icon: <FiUsers size={24} />,
       link: "/admins/customers",
       badgeColor: "bg-purple-50 text-purple-600 border-purple-200",
@@ -57,7 +69,6 @@ const AdminHome = () => {
         </p>
       </div>
 
-      {/* Responsive Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
         {dashboardCards.map((card, idx) => (
           <Link

@@ -1,34 +1,33 @@
 import React, { useEffect, useState } from "react";
-
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
 import InfiniteScroll from "react-infinite-scroll-component";
 import SingleCategoryView from "../../components/admin/SingleCategoryView";
-import { deleteCategory, getAllCategroy } from "../../services/category.service";
-import { udpateProductCategory } from "../../services/product.service";
+import {
+  deleteCategory,
+  getAllCategroy,
+  updateCategory,
+} from "../../services/category.service";
 
 const ViewCategory = () => {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [currentPage, setCurrentPage] = useState(0);
 
-  // View modal state
   const [show, setShow] = useState(false);
   const handleClose = () => setShow(false);
   const handleShow = () => setShow(true);
 
-  // Update modal state
   const [showUpdate, setShowUpdate] = useState(false);
   const handleCloseUpdate = () => setShowUpdate(false);
   const handleShowUpdate = () => setShowUpdate(true);
 
   const [categories, setCategories] = useState({
     content: [],
-    lastPage: false,
+    last: true,
   });
   const [loading, setLoading] = useState(false);
   const [updateLoading, setUpdateLoading] = useState(false);
 
-  // Initial load
   useEffect(() => {
     setLoading(true);
     getAllCategroy(0)
@@ -45,20 +44,20 @@ const ViewCategory = () => {
   }, []);
 
   useEffect(() => {
-  if (currentPage > 0) {
-    getAllCategroy(currentPage)
-      .then((data) => {
-        setCategories((prev) => ({
-          ...data,
-          content: [...prev.content, ...data.content],
-        }));
-      })
-      .catch((error) => {
-        console.error(error);
-        toast.error("Error in loading category data");
-      });
-  }
-}, [currentPage]);
+    if (currentPage > 0) {
+      getAllCategroy(currentPage)
+        .then((data) => {
+          setCategories((prev) => ({
+            ...data,
+            content: [...prev.content, ...data.content],
+          }));
+        })
+        .catch((error) => {
+          console.error(error);
+          toast.error("Error in loading category data");
+        });
+    }
+  }, [currentPage]);
 
   const deleteCategoryMain = (categoryId) => {
     Swal.fire({
@@ -107,7 +106,7 @@ const ViewCategory = () => {
     event.preventDefault();
     setUpdateLoading(true);
 
-    udpateProductCategory(selectedCategory)
+    updateCategory(selectedCategory)
       .then((data) => {
         toast.success("Category Updated Successfully");
         setCategories((prev) => ({
@@ -131,7 +130,9 @@ const ViewCategory = () => {
       })
       .catch((error) => {
         console.error(error);
-        toast.error("Error in updating category");
+        toast.error(
+          error?.response?.data?.message || "Error in updating category"
+        );
       })
       .finally(() => {
         setUpdateLoading(false);
@@ -145,14 +146,12 @@ const ViewCategory = () => {
     });
   };
 
-  /* ------------------- VIEW MODAL (Tailwind) ------------------- */
   const modalView = () => {
     if (!show || !selectedCategory) return null;
 
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-        <div className="bg-white w-full max-w-lg max-h-[90vh] rounded-2xl shadow-xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-          {/* Header */}
+        <div className="bg-white w-full max-w-lg max-h-[90vh] rounded-2xl shadow-xl flex flex-col overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/60">
             <h3 className="font-bold text-gray-900 text-lg">
               {selectedCategory.title}
@@ -166,7 +165,6 @@ const ViewCategory = () => {
             </button>
           </div>
 
-          {/* Body */}
           <div className="p-6 overflow-y-auto space-y-4">
             {selectedCategory.coverImage && (
               <div className="rounded-xl overflow-hidden bg-gray-50 border border-gray-200">
@@ -187,7 +185,6 @@ const ViewCategory = () => {
             </div>
           </div>
 
-          {/* Footer */}
           <div className="px-6 py-3 border-t border-gray-100 bg-gray-50/60 flex justify-end">
             <button
               type="button"
@@ -202,14 +199,12 @@ const ViewCategory = () => {
     );
   };
 
-  /* ------------------- UPDATE MODAL (Tailwind) ------------------- */
   const modalUpdate = () => {
     if (!showUpdate || !selectedCategory) return null;
 
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-        <div className="bg-white w-full max-w-lg max-h-[90vh] rounded-2xl shadow-xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-          {/* Header */}
+        <div className="bg-white w-full max-w-lg max-h-[90vh] rounded-2xl shadow-xl flex flex-col overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/60">
             <h3 className="font-bold text-gray-900 text-lg">Update Category</h3>
             <button
@@ -221,10 +216,11 @@ const ViewCategory = () => {
             </button>
           </div>
 
-          {/* Form Body */}
-          <form onSubmit={updateCategoryClicked} className="flex flex-col flex-1 overflow-hidden">
+          <form
+            onSubmit={updateCategoryClicked}
+            className="flex flex-col flex-1 overflow-hidden"
+          >
             <div className="p-6 overflow-y-auto space-y-4 flex-1">
-              {/* Category Title */}
               <div>
                 <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
                   Category Title
@@ -239,7 +235,6 @@ const ViewCategory = () => {
                 />
               </div>
 
-              {/* Cover Image URL */}
               <div>
                 <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
                   Category Cover Image URL
@@ -263,7 +258,6 @@ const ViewCategory = () => {
                 )}
               </div>
 
-              {/* Description */}
               <div>
                 <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
                   Category Description
@@ -279,7 +273,6 @@ const ViewCategory = () => {
               </div>
             </div>
 
-            {/* Footer */}
             <div className="px-6 py-3 border-t border-gray-100 bg-gray-50/60 flex items-center justify-end gap-3">
               <button
                 type="button"
@@ -307,7 +300,6 @@ const ViewCategory = () => {
 
   return (
     <div className="w-full max-w-5xl mx-auto py-4 sm:py-6 px-2 sm:px-4">
-      {/* Page Title */}
       <div className="mb-6">
         <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
           View Categories
@@ -317,20 +309,20 @@ const ViewCategory = () => {
         </p>
       </div>
 
-      {/* Main Loader */}
       {loading && (
         <div className="flex flex-col items-center justify-center py-16 space-y-3">
           <div className="h-10 w-10 animate-spin rounded-full border-3 border-blue-600 border-t-transparent" />
-          <p className="text-xs font-medium text-gray-500">Loading categories...</p>
+          <p className="text-xs font-medium text-gray-500">
+            Loading categories...
+          </p>
         </div>
       )}
 
-      {/* Categories List with Infinite Scroll */}
-      {!loading && categories.content.length > 0 ? (
+      {!loading && categories.content?.length > 0 ? (
         <InfiniteScroll
           dataLength={categories.content.length}
           next={loadNextPage}
-          hasMore={!categories.lastPage}
+          hasMore={!categories.last}
           loader={
             <div className="py-6 text-center text-xs font-medium text-gray-400">
               Loading more categories...
@@ -338,7 +330,7 @@ const ViewCategory = () => {
           }
           endMessage={
             <p className="py-6 text-center text-xs font-semibold text-gray-400">
-              Yay! You have seen all categories 🎉
+              Yay! You have seen all categories
             </p>
           }
           className="space-y-4"
@@ -366,7 +358,6 @@ const ViewCategory = () => {
         )
       )}
 
-      {/* Modals */}
       {modalView()}
       {modalUpdate()}
     </div>

@@ -7,6 +7,7 @@ const statusBadgeClasses = {
   SHIPPED: "bg-purple-100 text-purple-800 border-purple-200",
   DELIVERED: "bg-emerald-100 text-emerald-800 border-emerald-200",
   CANCELLED: "bg-rose-100 text-rose-800 border-rose-200",
+  RETURNED: "bg-gray-100 text-gray-800 border-gray-200",
 };
 
 const SingleOrderView = ({
@@ -29,26 +30,35 @@ const SingleOrderView = ({
             </span>
             <span
               className={`text-xs px-2.5 py-0.5 rounded-full font-bold border ${
-                statusBadgeClasses[order.status] || "bg-gray-100 text-gray-800 border-gray-200"
+                statusBadgeClasses[order.status] ||
+                "bg-gray-100 text-gray-800 border-gray-200"
               }`}
             >
               {order.status}
             </span>
+            {order.paymentStatus && (
+              <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                {order.paymentStatus}
+              </span>
+            )}
           </div>
 
           {/* Customer Info */}
           <div className="text-xs sm:text-sm text-gray-600 space-y-0.5">
             <p className="font-semibold text-gray-900">
-              Customer: {customer?.name || "N/A"}
+              Customer: {order.billingName || customer?.name || "N/A"}
               {customer?.email && (
                 <span className="text-xs text-gray-500 font-normal ml-1">
                   ({customer.email})
                 </span>
               )}
             </p>
-            {customer?.phone && (
+            {(order.billingPhone || customer?.phone) && (
               <p className="text-xs text-gray-500">
-                Phone: <span className="text-gray-700">{customer.phone}</span>
+                Phone:{" "}
+                <span className="text-gray-700">
+                  {order.billingPhone || customer?.phone}
+                </span>
               </p>
             )}
             <p className="text-xs text-gray-400">
@@ -73,7 +83,9 @@ const SingleOrderView = ({
                       src={getProductImageUrl(item.productId)}
                       alt="item"
                       onError={(e) => {
-                        e.target.src = "https://placehold.co/60x60?text=Item";
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src =
+                          "https://placehold.co/60x60?text=Item";
                       }}
                       className="w-full h-full object-cover"
                     />
@@ -103,20 +115,24 @@ const SingleOrderView = ({
 
           {/* Action Buttons */}
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={(e) => openViewOrderModal(e, order)}
-              className="px-3.5 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 active:scale-95 rounded-xl transition-all shadow-2xs"
-            >
-              View Details
-            </button>
-            <button
-              type="button"
-              onClick={(e) => openEditOrderModal(e, order)}
-              className="px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-95 rounded-xl transition-all shadow-2xs"
-            >
-              Update Status
-            </button>
+            {openViewOrderModal && (
+              <button
+                type="button"
+                onClick={(e) => openViewOrderModal(e, order)}
+                className="px-3.5 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 active:scale-95 rounded-xl transition-all shadow-2xs"
+              >
+                View Details
+              </button>
+            )}
+            {openEditOrderModal && (
+              <button
+                type="button"
+                onClick={(e) => openEditOrderModal(e, order)}
+                className="px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-95 rounded-xl transition-all shadow-2xs"
+              >
+                Update Status
+              </button>
+            )}
           </div>
         </div>
       </div>

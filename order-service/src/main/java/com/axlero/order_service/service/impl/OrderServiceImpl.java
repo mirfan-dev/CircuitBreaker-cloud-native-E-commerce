@@ -4,6 +4,7 @@ import com.axlero.order_service.dto.*;
 import com.axlero.order_service.entity.OrderItem;
 import com.axlero.order_service.entity.Orders;
 import com.axlero.order_service.enums.OrderStatus;
+import com.axlero.order_service.exception.ResourceNotFoundException;
 import com.axlero.order_service.mapper.OrderMapper;
 import com.axlero.order_service.repository.OrderItemRepository;
 import com.axlero.order_service.repository.OrderRepository;
@@ -46,16 +47,19 @@ public class OrderServiceImpl implements OrderService {
         }
 
         // Validate customer through User Service
-        CustomerResponseDto customerResponseDto =
-                customerService.getById(requestDTO.getCustomerId());
+        CustomerResponseDto customerResponseDto = customerService.getById(requestDTO.getCustomerId());
 
         // Fetch and validate cart
-        CartResponseDto cartResponseDto =
-                cartService.getById(requestDTO.getCartId());
+        CartResponseDto cartResponseDto = cartService.getById(requestDTO.getCartId());
+        if (cartResponseDto == null) {
+            throw new IllegalArgumentException("Cart not found: " + requestDTO.getCartId());
+        }
+        if (cartResponseDto.getCustomerId() != null
+                && !cartResponseDto.getCustomerId().equals(requestDTO.getCustomerId())) {
+            throw new IllegalArgumentException("Cart does not belong to customer: " + requestDTO.getCustomerId());
+        }
 
-        List<CartItemRequestDto> cartItems =
-                cartResponseDto != null ? cartResponseDto.getItems() : null;
-
+        List<CartItemRequestDto> cartItems = cartResponseDto.getItems();
         if (cartItems == null || cartItems.isEmpty()) {
             throw new IllegalArgumentException("Invalid number of items in cart !!");
         }
@@ -65,6 +69,15 @@ public class OrderServiceImpl implements OrderService {
         Orders order = Orders.builder()
                 .orderId(generateOrderId())
                 .customerId(requestDTO.getCustomerId())
+                .billingName(requestDTO.getBillingName() != null && !requestDTO.getBillingName().isBlank()
+                        ? requestDTO.getBillingName().trim()
+                        : customerResponseDto.getName())
+                .billingPhone(requestDTO.getBillingPhone() != null && !requestDTO.getBillingPhone().isBlank()
+                        ? requestDTO.getBillingPhone().trim()
+                        : customerResponseDto.getPhone())
+                .paymentStatus(requestDTO.getPaymentStatus() != null && !requestDTO.getPaymentStatus().isBlank()
+                        ? requestDTO.getPaymentStatus().trim()
+                        : "NOTPAID")
                 .orderDate(now)
                 .deliveredDate(now.plusDays(DEFAULT_DELIVERY_DAYS))
                 .status(OrderStatus.PENDING)
@@ -72,16 +85,15 @@ public class OrderServiceImpl implements OrderService {
 
         List<OrderItem> orderItems = cartItems.stream()
                 .map(cartItem -> {
-                    if (cartItem.getQuantity() <= 0) {
+                    if (cartItem.getQuantity() == null || cartItem.getQuantity() <= 0) {
                         throw new IllegalArgumentException(
                                 "Invalid quantity for product: " + cartItem.getProductId());
                     }
 
-                    // NOTE: Use cartItem.getTotalPrice() directly if it already represents
-                    // quantity * unitPrice; only multiply by quantity if it is a unit price.
-                    double itemTotal = cartItem.getTotalPrice();
+                    double itemTotal = cartItem.getTotalPrice() != null ? round2(cartItem.getTotalPrice()) : 0.0;
 
                     return OrderItem.builder()
+                            .orderItemId("oitem-" + UUID.randomUUID().toString().substring(0, 8))
                             .quantity(cartItem.getQuantity())
                             .productId(cartItem.getProductId())
                             .totalPrice(itemTotal)
@@ -90,15 +102,20 @@ public class OrderServiceImpl implements OrderService {
                 })
                 .toList();
 
-        double orderAmount = orderItems.stream()
+        double orderAmount = round2(orderItems.stream()
                 .mapToDouble(OrderItem::getTotalPrice)
-                .sum();
+                .sum());
 
         order.setOrderItems(orderItems);
         order.setTotalAmount(orderAmount);
 
         Orders savedOrder = orderRepository.save(order);
         log.info("Placed order {} for customer {}", savedOrder.getOrderId(), savedOrder.getCustomerId());
+
+        // Clear customer cart after successful order persistence
+        cartService.clearCart(requestDTO.getCustomerId());
+
+
 
         return buildOrderResponse(savedOrder, savedOrder.getOrderItems(), customerResponseDto);
     }
@@ -107,7 +124,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(readOnly = true)
     public OrderResponseDTO getOrderById(String orderId) {
         Orders order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new RuntimeException("Order not found with ID: " + orderId));
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with ID: " + orderId));
 
         List<OrderItem> items = orderItemRepository.findByOrder_OrderId(orderId);
         CustomerResponseDto customerResponseDto = customerService.getById(order.getCustomerId());
@@ -148,7 +165,6 @@ public class OrderServiceImpl implements OrderService {
         Pageable pageable = PageRequest.of(pageNumber, pageSize, sort);
         Page<Orders> ordersPage = orderRepository.findAll(pageable);
 
-        // Cache customer lookups within the current page to avoid duplicate remote calls
         Map<String, CustomerResponseDto> customerCache = new HashMap<>();
 
         return ordersPage.map(order -> {
@@ -160,7 +176,7 @@ public class OrderServiceImpl implements OrderService {
         });
     }
 
-    @Override // Remove @Override if updateOrderStatus is not declared on OrderService
+    @Override
     @Transactional
     public void updateOrderStatus(String orderId, OrderStatus orderStatus) {
         if (orderStatus == null) {
@@ -168,9 +184,12 @@ public class OrderServiceImpl implements OrderService {
         }
 
         Orders order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new RuntimeException("Order not found with ID: " + orderId));
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with ID: " + orderId));
 
         order.setStatus(orderStatus);
+        if (orderStatus == OrderStatus.DELIVERED) {
+            order.setDeliveredDate(LocalDateTime.now());
+        }
         orderRepository.save(order);
         log.info("Updated order {} status to {}", orderId, orderStatus);
     }
@@ -184,11 +203,19 @@ public class OrderServiceImpl implements OrderService {
         List<OrderItemRequestDTO> itemDtos = items == null
                 ? List.of()
                 : items.stream()
-                .map(item -> OrderItemRequestDTO.builder()
-                        .productId(item.getProductId())
-                        .quantity(item.getQuantity())
-                        .totalPrice(item.getTotalPrice())
-                        .build())
+                .map(item -> {
+                    int qty = item.getQuantity() != null ? item.getQuantity() : 0;
+                    double total = item.getTotalPrice() != null ? item.getTotalPrice() : 0.0;
+                    double unitPrice = qty > 0 ? round2(total / qty) : 0.0;
+                    return OrderItemRequestDTO.builder()
+                            .orderItemId(item.getOrderItemId())
+                            .orderId(order.getOrderId())
+                            .productId(item.getProductId())
+                            .quantity(qty)
+                            .price(unitPrice)
+                            .totalPrice(total)
+                            .build();
+                })
                 .toList();
 
         response.setItems(itemDtos);
@@ -198,5 +225,9 @@ public class OrderServiceImpl implements OrderService {
 
     private String generateOrderId() {
         return "ord-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    private double round2(double value) {
+        return Math.round(value * 100.0) / 100.0;
     }
 }

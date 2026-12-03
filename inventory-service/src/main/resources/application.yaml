@@ -1,5 +1,6 @@
 server:
   port: 9098
+
 spring:
   application:
     name: inventory-service
@@ -19,14 +20,38 @@ spring:
         format_sql: true
         dialect: org.hibernate.dialect.MySQLDialect
 
-
-
 eureka:
   client:
     service-url:
       defaultZone: http://localhost:8761/eureka
   instance:
     prefer-ip-address: true
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      userService:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        permitted-number-of-calls-in-half-open-state: 3
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        automatic-transition-from-open-to-half-open-enabled: true
+        ignore-exceptions:
+          - com.axlero.inventory_service.exception.BusinessException
+          - org.springframework.web.reactive.function.client.WebClientResponseException$NotFound
+      productService:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        permitted-number-of-calls-in-half-open-state: 3
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        automatic-transition-from-open-to-half-open-enabled: true
+        ignore-exceptions:
+          - com.axlero.inventory_service.exception.BusinessException
+          - org.springframework.web.reactive.function.client.WebClientResponseException$NotFound
 
 springdoc:
   api-docs:

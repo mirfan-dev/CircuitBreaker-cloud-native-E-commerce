@@ -1,6 +1,5 @@
 package com.axlero.inventory_service.service.impl;
 
-
 import com.axlero.inventory_service.dto.*;
 import com.axlero.inventory_service.entity.Cart;
 import com.axlero.inventory_service.entity.CartItem;
@@ -35,10 +34,16 @@ public class CartServiceImpl implements CartService {
 
         // 1. Fetch product from PRODUCT-SERVICE
         ProductResponseDto product = productClientService.getById(productId);
-        Integer available = product.getStockQuantity() != null ? product.getStockQuantity() : 0;
+        if (product == null) {
+            throw new BusinessException("Product not found: " + productId);
+        }
+
+        int available = product.getStockQuantity() != null ? product.getStockQuantity() : 0;
+        String productTitle = product.getTitle() != null ? product.getTitle() : "Product";
 
         if (!Boolean.TRUE.equals(product.getInStock()) || available < quantity) {
-            throw new BusinessException(" is out of stock or insufficient quantity (Available: " + available + ")"
+            throw new BusinessException(
+                    productTitle + " is out of stock or insufficient quantity (Available: " + available + ")"
             );
         }
 
@@ -84,7 +89,7 @@ public class CartServiceImpl implements CartService {
     @Transactional
     public void removeItemFromCart(String userId, String cartItemId) {
         Cart cart = cartRepository.findByCustomerId(userId)
-                .orElseThrow(() -> new BusinessException( "Cart not found for user: " + userId));
+                .orElseThrow(() -> new BusinessException("Cart not found for user: " + userId));
 
         boolean removed = cart.getItems().removeIf(item -> item.getCartItemId().equals(cartItemId));
         if (!removed) {
@@ -137,6 +142,7 @@ public class CartServiceImpl implements CartService {
                     .productId(item.getProductId())
                     .quantity(item.getQuantity())
                     .totalPrice(item.getTotalPrice())
+                    .product(product)
                     .build();
         }).toList();
 
@@ -149,12 +155,18 @@ public class CartServiceImpl implements CartService {
     }
 
     private double resolveEffectivePrice(ProductResponseDto product) {
+        double basePrice = product.getPrice() != null ? product.getPrice() : 0.0;
         if (product.getDiscountPrice() != null
                 && product.getDiscountPrice() > 0
-                && product.getDiscountPrice() < product.getPrice()) {
+                && product.getDiscountPrice() < basePrice) {
             return product.getDiscountPrice();
         }
-        return product.getPrice();
+        if (product.getDiscountPercentage() != null
+                && product.getDiscountPercentage() > 0
+                && product.getDiscountPercentage() <= 100) {
+            return round2(basePrice - (basePrice * product.getDiscountPercentage() / 100.0));
+        }
+        return basePrice;
     }
 
     private double round2(double value) {

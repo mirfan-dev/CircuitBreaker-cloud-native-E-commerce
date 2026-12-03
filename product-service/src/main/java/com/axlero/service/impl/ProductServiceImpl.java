@@ -76,10 +76,19 @@ public class ProductServiceImpl implements ProductService {
             product.setCategory(category);
         }
 
+        // Update product details
         product.setTitle(dto.getTitle());
         product.setDescription(dto.getDescription());
         product.setPrice(dto.getPrice());
         product.setDiscountPercentage(dto.getDiscountPercentage());
+
+        // Update stock details
+        product.setStockQuantity(dto.getStockQuantity());
+        product.setInStock(dto.getInStock());
+
+        // Update live status
+        product.setLive(dto.isLive());
+
 
         Product saved = productRepository.save(product);
         return productMapper.toResponseDto(saved);

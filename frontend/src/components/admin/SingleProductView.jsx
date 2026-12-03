@@ -14,6 +14,7 @@ const SingleProductView = ({
   openEditProductModel,
 }) => {
   const prodId = product.productId || product.id;
+  const isInStock = product.inStock ?? product.stock;
 
   const formatDate = (time) => {
     if (!time) return "—";
@@ -21,13 +22,12 @@ const SingleProductView = ({
     return isNaN(date.getTime()) ? "—" : date.toLocaleDateString();
   };
 
-  // Subtle Tailwind background depending on Live and Stock status
   const getRowBackground = () => {
-    if (product.live && product.stock) {
+    if (product.live && isInStock) {
       return "hover:bg-emerald-50/50 bg-white";
     } else if (!product.live) {
       return "bg-rose-50/40 hover:bg-rose-50/70";
-    } else if (!product.stock) {
+    } else if (!isInStock) {
       return "bg-amber-50/40 hover:bg-amber-50/70";
     }
     return "hover:bg-gray-50 bg-white";
@@ -61,32 +61,26 @@ const SingleProductView = ({
     <tr
       className={`border-b border-gray-100 transition-colors ${getRowBackground()}`}
     >
-      {/* Index */}
       <td className="px-3 sm:px-4 py-3 font-semibold text-gray-500 text-xs">
         {index + 1}
       </td>
 
-      {/* Title */}
       <td className="px-3 sm:px-4 py-3 font-medium text-gray-900 max-w-[180px] truncate">
         {product.title || product.name}
       </td>
 
-      {/* Quantity */}
       <td className="px-3 sm:px-4 py-3 text-gray-600 text-xs sm:text-sm">
-        {product.stockQuantity}
+        {product.stockQuantity ?? 0}
       </td>
 
-      {/* Price */}
       <td className="px-3 sm:px-4 py-3 font-bold text-gray-900 whitespace-nowrap text-xs sm:text-sm">
         ₹{product.price}
       </td>
 
-      {/* Discount Percentage */}
       <td className="px-3 sm:px-4 py-3 text-gray-600 text-xs whitespace-nowrap">
         {product.discountPercentage ? `${product.discountPercentage}%` : "0%"}
       </td>
 
-      {/* Live Badge */}
       <td className="px-3 sm:px-4 py-3 whitespace-nowrap">
         <span
           className={`inline-block px-2 py-0.5 text-[11px] font-semibold rounded-full border ${
@@ -99,33 +93,31 @@ const SingleProductView = ({
         </span>
       </td>
 
-      {/* Stock Badge */}
       <td className="px-3 sm:px-4 py-3 whitespace-nowrap">
         <span
           className={`inline-block px-2 py-0.5 text-[11px] font-semibold rounded-full border ${
-            product.stock
+            isInStock
               ? "bg-emerald-100 text-emerald-800 border-emerald-200"
               : "bg-rose-100 text-rose-800 border-rose-200"
           }`}
         >
-          {product.stock ? "In Stock" : "Out of Stock"}
+          {isInStock ? "In Stock" : "Out of Stock"}
         </span>
       </td>
 
-      {/* Category */}
       <td className="px-3 sm:px-4 py-3 text-xs text-gray-600 max-w-[120px] truncate">
-        {product.category?.title || product.category?.name || "—"}
+        {product.category?.title ||
+          product.category?.name ||
+          product.categoryId ||
+          "—"}
       </td>
 
-      {/* Date */}
       <td className="px-3 sm:px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
         {formatDate(product.addedDate || product.createdAt)}
       </td>
 
-      {/* Actions */}
       <td className="px-3 sm:px-4 py-3 text-right whitespace-nowrap">
         <div className="inline-flex items-center gap-1.5 bg-white/80 p-1 rounded-xl border border-gray-100 shadow-2xs">
-          {/* View */}
           <button
             type="button"
             title="View Details"
@@ -135,7 +127,6 @@ const SingleProductView = ({
             <GrFormView size={20} />
           </button>
 
-          {/* Edit */}
           <button
             type="button"
             title="Edit Product"
@@ -145,7 +136,6 @@ const SingleProductView = ({
             <BsFillPencilFill size={14} />
           </button>
 
-          {/* Delete */}
           <button
             type="button"
             title="Delete Product"
