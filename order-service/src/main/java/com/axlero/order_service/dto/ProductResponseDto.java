@@ -1,13 +1,11 @@
 package com.axlero.order_service.dto;
 
-
-
-
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.Date;
 
 @AllArgsConstructor
 @NoArgsConstructor
@@ -18,7 +16,7 @@ public class ProductResponseDto {
     private String id;
 
 
-    private String name;
+    private String title;
 
 
     private String description;
@@ -30,7 +28,11 @@ public class ProductResponseDto {
 
     private Double discountPercentage;
 
-    private Integer quantity;
+    private Integer stockQuantity;
+
+    private Boolean inStock;
+
+    private Boolean live;
 
     private String brand;
 
@@ -38,9 +40,9 @@ public class ProductResponseDto {
 
     private String categoryId;
 
+    private Date addedDate;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
 }
-
-

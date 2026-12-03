@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.util.Date;
 
 @Entity
 @Table(name = "products")
@@ -22,7 +23,7 @@ public class Product {
     private String id;
 
     @Column(nullable = false)
-    private String name;
+    private String title;
 
     @Column(length = 2000)
     private String description;
@@ -30,19 +31,21 @@ public class Product {
     @Column(nullable = false)
     private Double price;
 
-    private Double discountPrice;
+    private Double discountPercentage;
 
     private Integer stockQuantity;
 
     private Boolean inStock;
 
-    private String brand;
+    private boolean live;
+
+
+    private Date addedDate;
 
     private String imageUrl;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
-    @JsonIgnore
     private Category category;
 
     private LocalDateTime createdAt;
@@ -56,33 +59,21 @@ public class Product {
         createdAt = now;
         updatedAt = now;
 
-        updateStockStatus();
     }
 
     @PreUpdate
     public void onUpdate() {
         updatedAt = LocalDateTime.now();
 
-        updateStockStatus();
     }
 
     @Transient
-    public Double getDiscountPercentage() {
+    public Double getDiscountedPrice() {
 
-        if (price == null || price <= 0
-                || discountPrice == null
-                || discountPrice >= price) {
-            return 0.0;
+        if (discountPercentage < 0 || discountPercentage > 100) {
+            return price;
         }
-
-        double percentage =
-                ((price - discountPrice) / price) * 100.0;
-
-        return Math.round(percentage * 100.0) / 100.0;
+        return price - (price * discountPercentage / 100);
     }
 
-    private void updateStockStatus() {
-        this.inStock =
-                this.stockQuantity != null && this.stockQuantity > 0;
-    }
 }

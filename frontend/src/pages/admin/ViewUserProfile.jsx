@@ -3,6 +3,7 @@ import { USER_PAGE_SIZE } from "../../services/helper.service";
 import { toast } from "react-toastify";
 import { FaSearch, FaTimes } from "react-icons/fa";
 import { getAllCustomers, searchCustomers } from "../../services/customer.service";
+import SingleUserView from "../../components/admin/SingleUserView";
 
 const ViewUserProfile = () => {
   const [user, setUser] = useState(undefined);

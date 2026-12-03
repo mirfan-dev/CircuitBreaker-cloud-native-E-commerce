@@ -73,7 +73,7 @@ const SingleProductView = ({
 
       {/* Quantity */}
       <td className="px-3 sm:px-4 py-3 text-gray-600 text-xs sm:text-sm">
-        {product.quantity}
+        {product.stockQuantity}
       </td>
 
       {/* Price */}

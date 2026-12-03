@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { toast } from "react-toastify";
-import { createCategory } from "../../services/category.service";
+import { addCategory } from "../../services/category.service";
+
 
 const AddCategory = () => {
   const [loading, setLoading] = useState(false);
@@ -34,7 +35,7 @@ const AddCategory = () => {
     }
 
     setLoading(true);
-    createCategory(category)
+    addCategory(category)
       .then((data) => {
         console.log(data);
         toast.success("Category Added Successfully !!");

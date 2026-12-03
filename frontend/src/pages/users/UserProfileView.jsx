@@ -1,89 +1,247 @@
-import React, { useContext, useState } from "react";
-import UserContext from "../../context/user.context";
+import React, { useEffect, useState } from "react";
+import SingleUserView from "../../components/admin/SingleUserView";
+import { USER_PAGE_SIZE } from "../../services/helper.service";
+import { toast } from "react-toastify";
+import { FaSearch } from "react-icons/fa";
+import { getAllCustomers, searchCustomers } from "../../services/customer.service";
 
-const UserProfileView = ({ user, handleShowModal }) => {
-  const [loading, setLoading] = useState(false);
-  const { userData, isLogin } = useContext(UserContext);
+const ViewUserProfile = () => {
+  const [user, setUser] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
 
-  const currentUserId = userData?.user?.userId || userData?.user?.id;
-  const profileUserId = user?.userId || user?.id;
+  useEffect(() => {
+    getUser(0, USER_PAGE_SIZE, "createdAt", "desc");
+  }, []);
+
+  const getUser = (
+    pageNumber = 0,
+    pageSize = USER_PAGE_SIZE,
+    sortBy = "createdAt",
+    sortDir = "desc"
+  ) => {
+    setLoading(true);
+    getAllCustomers(pageNumber, pageSize, sortBy, sortDir)
+      .then((data) => {
+        setUser(data);
+      })
+      .catch((error) => {
+        console.error(error);
+        toast.error("Error in getting user data");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
+
+  const updateUserList = (userId) => {
+    setUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            content: prev.content.filter((u) => u.userId !== userId),
+          }
+        : prev
+    );
+  };
+
+  const searchUsers = (e) => {
+    e?.preventDefault();
+
+    if (!searchQuery.trim()) {
+      toast.warning("Please enter a search term");
+      return;
+    }
+
+    setLoading(true);
+    searchCustomers(searchQuery.trim())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          if (data.length === 0) {
+            toast.info("No result found");
+          }
+          setUser({
+            content: data,
+            totalElements: data.length,
+            totalPages: data.length > 0 ? 1 : 0,
+            number: 0,
+            first: true,
+            last: true,
+          });
+        }
+      })
+      .catch((error) => {
+        console.error(error);
+        toast.error("Something went wrong");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
+
+  const resetSearch = () => {
+    setSearchQuery("");
+    getUser(0, USER_PAGE_SIZE, "createdAt", "desc");
+  };
+
+  const totalPages = Math.max(user?.totalPages ?? 0, 0);
+  const currentPage = user?.number ?? 0;
+  const usersList = user?.content ?? [];
 
   return (
-    <>
-      {user && (
-        <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition-all hover:shadow-md">
-          {/* User Avatar Placeholder with Initials */}
-          <div className="flex items-center justify-center">
-            <div className="flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-3xl font-extrabold uppercase text-white shadow-md ring-4 ring-blue-50">
-              {user.name ? user.name.charAt(0) : "U"}
-            </div>
-          </div>
+    <div className="w-full p-4 sm:p-6">
+      <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <h5 className="mb-4 text-lg font-semibold text-gray-800">View User</h5>
 
-          {/* User Name */}
-          <div className="mt-4 text-center">
-            <h2 className="text-xl font-bold text-gray-900">{user.name}</h2>
-            <span className="inline-block mt-1 text-[11px] font-semibold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full">
-              {user.roles || "Customer"}
-            </span>
-          </div>
-
-          {/* User Details Grid */}
-          <div className="mt-6 space-y-3 rounded-xl bg-gray-50/70 p-4 border border-gray-100">
-            <div className="grid grid-cols-[90px_minmax(0,1fr)] items-start gap-2 text-xs sm:text-sm">
-              <span className="font-semibold text-gray-500">Email</span>
-              <span className="min-w-0 break-all text-gray-800 font-medium">
-                {user.email || "-"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-[90px_minmax(0,1fr)] items-start gap-2 text-xs sm:text-sm">
-              <span className="font-semibold text-gray-500">Gender</span>
-              <span className="min-w-0 capitalize text-gray-800 font-medium">
-                {user.gender || "-"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-[90px_minmax(0,1fr)] items-start gap-2 text-xs sm:text-sm">
-              <span className="font-semibold text-gray-500">About</span>
-              <span className="min-w-0 text-gray-800">
-                {user.about || "No description provided"}
-              </span>
-            </div>
-          </div>
-
-          {/* Action Buttons (100% Tailwind CSS) */}
-          {isLogin && currentUserId === profileUserId && (
-            <div className="mt-6 flex items-center justify-center gap-3">
-              {/* Update Button */}
+        {/* Search Bar */}
+        <form onSubmit={searchUsers} className="mb-5">
+          <label
+            htmlFor="user-search"
+            className="mb-2 block text-sm font-semibold text-gray-700"
+          >
+            Search User
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              id="user-search"
+              type="text"
+              placeholder="Search users..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full rounded-full border border-gray-300 px-4 py-2 text-sm text-gray-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+            />
+            <div className="flex gap-2">
               <button
-                type="button"
-                onClick={handleShowModal}
-                disabled={loading}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                type="submit"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-gray-300 bg-white px-5 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               >
-                {loading && (
-                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                )}
-                <span>{loading ? "Wait..." : "Update"}</span>
+                <FaSearch className="text-xs" />
+                <span>Search</span>
               </button>
-
-              {/* Order Button */}
-              <button
-                type="button"
-                disabled={loading}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all hover:bg-amber-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {loading && (
-                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                )}
-                <span>{loading ? "Wait..." : "Orders"}</span>
-              </button>
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={resetSearch}
+                  className="rounded-full border border-gray-300 bg-gray-50 px-4 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100"
+                >
+                  Reset
+                </button>
+              )}
             </div>
-          )}
-        </div>
-      )}
-    </>
+          </div>
+        </form>
+
+        {/* Table / Loading / Empty State */}
+        {loading ? (
+          <div className="py-10 text-center text-sm text-gray-500">
+            Loading users...
+          </div>
+        ) : usersList.length === 0 ? (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-center text-amber-800">
+            <h3 className="text-base font-semibold">User not found</h3>
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto rounded-lg border border-gray-200 [&::-webkit-scrollbar]:hidden">
+              <table className="w-full border-collapse text-center text-sm text-gray-700">
+                <thead className="bg-gray-100 text-xs font-semibold uppercase tracking-wider text-gray-600">
+                  <tr className="border-b border-gray-200">
+                    <th className="border-r border-gray-200 px-3 py-3">#SN</th>
+                    <th className="border-r border-gray-200 px-3 py-3">Name</th>
+                    <th className="border-r border-gray-200 px-3 py-3">Email</th>
+                    <th className="border-r border-gray-200 px-3 py-3">Gender</th>
+                    <th className="border-r border-gray-200 px-3 py-3">About</th>
+                    <th className="border-r border-gray-200 px-3 py-3">CreatedAt</th>
+                    <th className="border-r border-gray-200 px-3 py-3">UpdatedAt</th>
+                    <th className="px-3 py-3">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200 [&>tr:nth-child(even)]:bg-gray-50">
+                  {usersList.map((u, index) => (
+                    <SingleUserView
+                      key={u.userId}
+                      index={index}
+                      user={u}
+                      updateUserList={updateUserList}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="mt-4 flex justify-end">
+                <nav
+                  aria-label="User pagination"
+                  className="inline-flex items-center -space-x-px rounded-lg shadow-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => getUser(0, USER_PAGE_SIZE, "createdAt", "desc")}
+                    disabled={user?.first || currentPage === 0}
+                    className="rounded-l-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    &laquo;
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      getUser(currentPage - 1, USER_PAGE_SIZE, "createdAt", "desc")
+                    }
+                    disabled={currentPage === 0}
+                    className="border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    &lsaquo;
+                  </button>
+
+                  {Array.from({ length: totalPages }, (_, item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() =>
+                        getUser(item, USER_PAGE_SIZE, "createdAt", "desc")
+                      }
+                      className={`border px-3 py-1.5 text-sm font-medium transition ${
+                        currentPage === item
+                          ? "z-10 border-blue-600 bg-blue-600 text-white"
+                          : "border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                      }`}
+                    >
+                      {item + 1}
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      getUser(currentPage + 1, USER_PAGE_SIZE, "createdAt", "desc")
+                    }
+                    disabled={currentPage >= totalPages - 1}
+                    className="border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    &rsaquo;
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      getUser(totalPages - 1, USER_PAGE_SIZE, "createdAt", "desc")
+                    }
+                    disabled={user?.last || currentPage >= totalPages - 1}
+                    className="rounded-r-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    &raquo;
+                  </button>
+                </nav>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
   );
 };
 
-export default UserProfileView;
+export default ViewUserProfile;

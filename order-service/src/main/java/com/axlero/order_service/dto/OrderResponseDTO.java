@@ -1,6 +1,5 @@
 package com.axlero.order_service.dto;
 
-import com.axlero.order_service.entity.OrderItem;
 import com.axlero.order_service.enums.OrderStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -19,6 +18,6 @@ public class OrderResponseDTO {
     private Double totalAmount;
     private OrderStatus status;
     private CustomerResponseDto customerResponseDto;
-    private List<OrderItem> items;
+    private List<OrderItemRequestDTO> items;
 
 }

@@ -7,6 +7,7 @@ import com.axlero.entity.Product;
 import com.axlero.exception.ResourceNotFoundException;
 import com.axlero.mapper.ProductMapper;
 import com.axlero.payload.FileData;
+import com.axlero.repository.CategoryRepository;
 import com.axlero.repository.ProductRepository;
 import com.axlero.service.FileService;
 import com.axlero.service.ProductService;
@@ -28,6 +29,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -38,6 +40,7 @@ public class ProductServiceImpl implements ProductService {
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
     private final FileService fileService;
+    private final CategoryRepository categoryRepository;
 
     @Value("${app.file.banner-path}")
     private String bannerFolderPath;
@@ -47,17 +50,10 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public ProductResponseDto createProduct(ProductRequestDto dto) {
 
-        validateDiscount(dto);
-
-        Category category = null;
-        if(dto.getCategoryId() != null){
-            category = new Category();
-            category.setId(dto.getCategoryId());
-        }
 
         Product product = productMapper.toEntity(dto);
         product.setId(UUID.randomUUID().toString());
-        product.setCategory(category);
+        product.setAddedDate(new Date());
 
         Product saved = productRepository.save(product);
         return productMapper.toResponseDto(saved);
@@ -68,7 +64,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public ProductResponseDto updateProduct(String id, ProductRequestDto dto) {
 
-        validateDiscount(dto);
+
 
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
@@ -80,10 +76,10 @@ public class ProductServiceImpl implements ProductService {
             product.setCategory(category);
         }
 
-        product.setName(dto.getName());
+        product.setTitle(dto.getTitle());
         product.setDescription(dto.getDescription());
         product.setPrice(dto.getPrice());
-        product.setDiscountPrice(dto.getDiscountPrice());
+        product.setDiscountPercentage(dto.getDiscountPercentage());
 
         Product saved = productRepository.save(product);
         return productMapper.toResponseDto(saved);
@@ -107,6 +103,21 @@ public class ProductServiceImpl implements ProductService {
         return productMapper.toResponseDto(product);
     }
 
+    @Override
+    @Transactional
+    public ProductResponseDto createWithCategory(ProductRequestDto productDto, String categoryId) {
+        Category category = categoryRepository.findById(categoryId).orElseThrow(() -> new ResourceNotFoundException("Category not found !!"));
+        Product product =productMapper.toEntity(productDto);
+
+        //product id
+        String productId = UUID.randomUUID().toString();
+        product.setId(productId);
+        //added
+        product.setCategory(category);
+        Product saveProduct = productRepository.save(product);
+        return productMapper.toResponseDto(saveProduct);
+    }
+
     //  GET ALL
     @Override
     public Page<ProductResponseDto> getAllProduct(int page, int size, String sortBy, String sortDir) {
@@ -118,10 +129,10 @@ public class ProductServiceImpl implements ProductService {
 
     // SEARCH
     @Override
-    public Page<ProductResponseDto> searchProduct(String keyword, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size);
-        return productRepository.searchProduct(keyword, pageable)
-                .map(productMapper::toResponseDto);
+    public List<ProductResponseDto> searchProduct(String keyword) {
+        return productRepository.searchProduct(keyword)
+                .stream().map(product -> productMapper.toResponseDto(product))
+                .toList();
     }
 
     // ------------------------------------------------------------------ FILTER
@@ -181,23 +192,37 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
+
+
     @Override
-    @Transactional
-    public ProductResponseDto updateStock(String id, Integer quantity) {
-        Product product = productRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
+    public Page<ProductResponseDto> getAllOfCategory(String categoryId, int pageNumber, int pageSize, String sortBy, String sortDir) {
+        Category category = categoryRepository.findById(categoryId).orElseThrow(() -> new ResourceNotFoundException("Category of given id not found !!"));
+        Sort sort = (sortDir.equalsIgnoreCase("desc")) ? (Sort.by(sortBy).descending()) : (Sort.by(sortBy).ascending());
+        Pageable pageable = PageRequest.of(pageNumber, pageSize, sort);
+        Page<Product> page = productRepository.findByCategory(category, pageable);
+        return page.map(product ->
+                productMapper.toResponseDto(product));
+    }
 
-        product.setStockQuantity(product.getStockQuantity() + quantity);
-        Product saved = productRepository.save(product);
-        return productMapper.toResponseDto(saved);
+    @Override
+    public Page<ProductResponseDto> getAllLive(int pageNumber, int pageSize, String sortBy, String sortDir) {
+        Sort sort = (sortDir.equalsIgnoreCase("desc")) ? (Sort.by(sortBy).descending()) : (Sort.by(sortBy).ascending());
+        Pageable pageable = PageRequest.of(pageNumber, pageSize, sort);
+        Page<Product> page = productRepository.findByLiveTrue(pageable);
+        return page.map(product ->
+                productMapper.toResponseDto(product));
+    }
+
+    @Override
+    public ProductResponseDto updateCategory(String productId, String categoryId) {
+        Product product = productRepository.findById(productId).orElseThrow(() -> new ResourceNotFoundException("Product of given id not found !!"));
+        Category category = categoryRepository.findById(categoryId).orElseThrow(() -> new ResourceNotFoundException("Category of given id not found !!"));
+        product.setCategory(category);
+        Product savedProduct = productRepository.save(product);
+        return productMapper.toResponseDto(savedProduct);
     }
 
 
-    private void validateDiscount(ProductRequestDto dto) {
-        if (dto.getDiscountPrice() != null
-                && dto.getPrice() != null
-                && dto.getDiscountPrice() > dto.getPrice()) {
-            throw new IllegalArgumentException("Discount price cannot exceed price");
-        }
-    }
+
+
 }

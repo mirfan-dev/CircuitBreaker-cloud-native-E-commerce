@@ -1,4 +1,3 @@
-
 package com.axlero.order_service.service.impl;
 
 import com.axlero.order_service.dto.*;
@@ -9,23 +8,21 @@ import com.axlero.order_service.mapper.OrderMapper;
 import com.axlero.order_service.repository.OrderItemRepository;
 import com.axlero.order_service.repository.OrderRepository;
 import com.axlero.order_service.service.OrderService;
+import com.axlero.order_service.service.extend.CartService;
 import com.axlero.order_service.service.extend.CustomerService;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-
-import com.axlero.order_service.service.extend.ProductService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-
-import java.util.ArrayList;
+import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -33,130 +30,104 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
 
+    private static final int DEFAULT_DELIVERY_DAYS = 7;
+
     private final OrderRepository orderRepository;
     private final OrderMapper orderMapper;
     private final OrderItemRepository orderItemRepository;
     private final CustomerService customerService;
-    private final ProductService productService;
-
-
+    private final CartService cartService;
 
     @Override
     @Transactional
     public OrderResponseDTO placeOrder(OrderRequestDTO requestDTO) {
+        if (requestDTO == null) {
+            throw new IllegalArgumentException("Order request must not be null");
+        }
 
         // Validate customer through User Service
         CustomerResponseDto customerResponseDto =
                 customerService.getById(requestDTO.getCustomerId());
 
-        // Generate OrderID
-        String orderId = generateOrderId();
-        double totalAmount = 0.0;
+        // Fetch and validate cart
+        CartResponseDto cartResponseDto =
+                cartService.getById(requestDTO.getCartId());
 
-        List<OrderItem> orderItems = new ArrayList<>();
-        for(OrderItemRequestDTO itemRequest : requestDTO.getItems()) {
-            ProductResponseDto product = productService.getById(itemRequest.getProductId());
-            if(product.getQuantity() < itemRequest.getQuantity()) {
-                throw new RuntimeException("Insufficient stock for product: " + product.getName());
-            }
-            productService.reduceStock(itemRequest.getProductId(), -itemRequest.getQuantity());
+        List<CartItemRequestDto> cartItems =
+                cartResponseDto != null ? cartResponseDto.getItems() : null;
 
-            double itemTotal = itemRequest.getQuantity() * product.getPrice();
-            totalAmount += itemTotal;
-
-            OrderItem orderItem = new OrderItem(generateOrderItemId(), orderId,
-                    itemRequest.getProductId(), itemRequest.getQuantity(), product.getPrice());
-            orderItems.add(orderItem);
+        if (cartItems == null || cartItems.isEmpty()) {
+            throw new IllegalArgumentException("Invalid number of items in cart !!");
         }
 
-        // Convert request to entity
-        Orders order = orderMapper.toEntity(requestDTO);
+        LocalDateTime now = LocalDateTime.now();
 
-        // Set order details
-        order.setOrderId(orderId);
-        order.setCustomerId(requestDTO.getCustomerId());
-        order.setStatus(OrderStatus.PENDING);
-        order.setTotalAmount(totalAmount);
-        Orders savedOrder =orderRepository.save(order);
-        orderItemRepository.saveAll(orderItems);
+        Orders order = Orders.builder()
+                .orderId(generateOrderId())
+                .customerId(requestDTO.getCustomerId())
+                .orderDate(now)
+                .deliveredDate(now.plusDays(DEFAULT_DELIVERY_DAYS))
+                .status(OrderStatus.PENDING)
+                .build();
 
-        // Convert entity to response
-        OrderResponseDTO response = orderMapper.toResponse(savedOrder);
+        List<OrderItem> orderItems = cartItems.stream()
+                .map(cartItem -> {
+                    if (cartItem.getQuantity() <= 0) {
+                        throw new IllegalArgumentException(
+                                "Invalid quantity for product: " + cartItem.getProductId());
+                    }
 
-        // Attach customer details
-        response.setCustomerResponseDto(customerResponseDto);
+                    // NOTE: Use cartItem.getTotalPrice() directly if it already represents
+                    // quantity * unitPrice; only multiply by quantity if it is a unit price.
+                    double itemTotal = cartItem.getTotalPrice();
 
+                    return OrderItem.builder()
+                            .quantity(cartItem.getQuantity())
+                            .productId(cartItem.getProductId())
+                            .totalPrice(itemTotal)
+                            .order(order)
+                            .build();
+                })
+                .toList();
 
-        return response;
+        double orderAmount = orderItems.stream()
+                .mapToDouble(OrderItem::getTotalPrice)
+                .sum();
+
+        order.setOrderItems(orderItems);
+        order.setTotalAmount(orderAmount);
+
+        Orders savedOrder = orderRepository.save(order);
+        log.info("Placed order {} for customer {}", savedOrder.getOrderId(), savedOrder.getCustomerId());
+
+        return buildOrderResponse(savedOrder, savedOrder.getOrderItems(), customerResponseDto);
     }
 
-
-
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public OrderResponseDTO getOrderById(String orderId) {
-
-        // Fetch order
         Orders order = orderRepository.findById(orderId)
-                .orElseThrow(() ->
-                        new RuntimeException(
-                                "Order not found with ID: " + orderId));
+                .orElseThrow(() -> new RuntimeException("Order not found with ID: " + orderId));
 
-        // Fetch order items
-        List<OrderItem> items =
-                orderItemRepository.findByOrderId(orderId);
+        List<OrderItem> items = orderItemRepository.findByOrder_OrderId(orderId);
+        CustomerResponseDto customerResponseDto = customerService.getById(order.getCustomerId());
 
-        // Fetch customer details
-        CustomerResponseDto customerResponseDto =
-                customerService.getById(order.getCustomerId());
-
-        // Convert entity to response DTO
-        OrderResponseDTO response =
-                orderMapper.toResponse(order);
-
-        // Attach additional details
-        response.setItems(items);
-        response.setCustomerResponseDto(customerResponseDto);
-
-        return response;
+        return buildOrderResponse(order, items, customerResponseDto);
     }
-
-
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public List<OrderResponseDTO> getOrdersByCustomerId(String customerId) {
+        CustomerResponseDto customerResponseDto = customerService.getById(customerId);
+        List<Orders> orders = orderRepository.findByCustomerId(customerId);
 
-        // Fetch customer details
-        CustomerResponseDto customerResponseDto =
-                customerService.getById(customerId);
-
-        // Fetch all customer orders
-        List<Orders> orders =
-                orderRepository.findByCustomerId(customerId);
-
-        List<OrderResponseDTO> responseList = new ArrayList<>();
-
-        for (Orders order : orders) {
-
-            // Fetch order items
-            List<OrderItem> items =
-                    orderItemRepository.findByOrderId(order.getOrderId());
-
-            // Convert entity to DTO
-            OrderResponseDTO response =
-                    orderMapper.toResponse(order);
-
-            // Attach customer and order items
-            response.setCustomerResponseDto(customerResponseDto);
-            response.setItems(items);
-
-            responseList.add(response);
-        }
-
-        return responseList;
+        return orders.stream()
+                .map(order -> buildOrderResponse(
+                        order,
+                        orderItemRepository.findByOrder_OrderId(order.getOrderId()),
+                        customerResponseDto))
+                .toList();
     }
-
 
     @Override
     @Transactional(readOnly = true)
@@ -166,55 +137,66 @@ public class OrderServiceImpl implements OrderService {
             String sortBy,
             String sortDir) {
 
-        // Sorting
-        Sort sort = sortDir.equalsIgnoreCase("desc")
+        if (pageNumber < 0 || pageSize <= 0) {
+            throw new IllegalArgumentException("pageNumber must be >= 0 and pageSize must be > 0");
+        }
+
+        Sort sort = "desc".equalsIgnoreCase(sortDir)
                 ? Sort.by(sortBy).descending()
                 : Sort.by(sortBy).ascending();
 
-        // Pagination
         Pageable pageable = PageRequest.of(pageNumber, pageSize, sort);
-
-        // Fetch paginated orders
         Page<Orders> ordersPage = orderRepository.findAll(pageable);
 
-        // Convert orders to response DTOs
+        // Cache customer lookups within the current page to avoid duplicate remote calls
+        Map<String, CustomerResponseDto> customerCache = new HashMap<>();
+
         return ordersPage.map(order -> {
-
-            List<OrderItem> items =
-                    orderItemRepository.findByOrderId(order.getOrderId());
-
-            CustomerResponseDto customer =
-                    customerService.getById(order.getCustomerId());
-
-            OrderResponseDTO response =
-                    orderMapper.toResponse(order);
-
-            response.setItems(items);
-            response.setCustomerResponseDto(customer);
-
-            return response;
+            List<OrderItem> items = orderItemRepository.findByOrder_OrderId(order.getOrderId());
+            CustomerResponseDto customer = customerCache.computeIfAbsent(
+                    order.getCustomerId(),
+                    customerService::getById);
+            return buildOrderResponse(order, items, customer);
         });
     }
 
-
-
-
-
+    @Override // Remove @Override if updateOrderStatus is not declared on OrderService
+    @Transactional
     public void updateOrderStatus(String orderId, OrderStatus orderStatus) {
+        if (orderStatus == null) {
+            throw new IllegalArgumentException("Order status must not be null");
+        }
+
         Orders order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found with ID: " + orderId));
 
         order.setStatus(orderStatus);
         orderRepository.save(order);
+        log.info("Updated order {} status to {}", orderId, orderStatus);
     }
 
+    private OrderResponseDTO buildOrderResponse(
+            Orders order,
+            List<OrderItem> items,
+            CustomerResponseDto customer) {
+        OrderResponseDTO response = orderMapper.toResponse(order);
 
+        List<OrderItemRequestDTO> itemDtos = items == null
+                ? List.of()
+                : items.stream()
+                .map(item -> OrderItemRequestDTO.builder()
+                        .productId(item.getProductId())
+                        .quantity(item.getQuantity())
+                        .totalPrice(item.getTotalPrice())
+                        .build())
+                .toList();
+
+        response.setItems(itemDtos);
+        response.setCustomerResponseDto(customer);
+        return response;
+    }
 
     private String generateOrderId() {
         return "ord-" + UUID.randomUUID().toString().substring(0, 8);
-    }
-
-    private String generateOrderItemId() {
-        return "item-" + UUID.randomUUID().toString().substring(0, 8);
     }
 }

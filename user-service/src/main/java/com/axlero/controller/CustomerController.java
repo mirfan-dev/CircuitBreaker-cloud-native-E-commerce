@@ -42,11 +42,10 @@ public class CustomerController {
     }
 
     @GetMapping("/all")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Page<CustomerResponseDto>> getAllCustomer(
             @RequestParam(defaultValue = "0") int pageNumber,
             @RequestParam(defaultValue = "10") int pageSize,
-            @RequestParam(defaultValue = "orderDate") String sortBy,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir) {
 
         return ResponseEntity.ok(
@@ -69,7 +68,6 @@ public class CustomerController {
 
     //search user
     @GetMapping("/search/{keywords}")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<CustomerResponseDto>> searchCustomer(@PathVariable String keywords) {
         return new ResponseEntity<>(customerService.searchCustomer(keywords), HttpStatus.OK);
     }

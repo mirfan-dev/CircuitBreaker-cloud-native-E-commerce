@@ -7,7 +7,7 @@ import Swal from "sweetalert2";
 import profilePic from "../../assets/dp.jpg";
 import UserContext from "../../context/user.context";
 import { formatDate, getUserImageUrl } from "../../services/helper.service";
-import { deleteUser } from "../../services/user.service";
+import { deleteCustomer } from "../../services/customer.service";
 
 const SingleUserView = ({ index, user, updateUserList }) => {
   const userContext = useContext(UserContext);
@@ -26,7 +26,7 @@ const SingleUserView = ({ index, user, updateUserList }) => {
       confirmButtonText: "Yes, delete it!",
     }).then((result) => {
       if (result.isConfirmed) {
-        deleteUser(userId)
+        deleteCustomer(userId)
           .then((data) => {
             console.log("Delete response:", data);
             toast.success("User Deleted Successfully");

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 
 public interface ProductService {
 
@@ -20,9 +21,11 @@ public interface ProductService {
 
         ProductResponseDto getProductById(String id);
 
+        ProductResponseDto createWithCategory(ProductRequestDto productDto,String categoryId);
+
         Page<ProductResponseDto> getAllProduct(int page, int size, String sortBy, String sortDir);
 
-        Page<ProductResponseDto> searchProduct(String keyword, int page, int size);
+        public List<ProductResponseDto> searchProduct(String keyword);
 
         Page<ProductResponseDto> filterProducts(String categoryId,
                                                 Double minPrice,
@@ -35,7 +38,12 @@ public interface ProductService {
 
         public Resource serveFile(@PathVariable String id) throws IOException;
 
-        ProductResponseDto updateStock(String id, Integer quantity);
+        Page<ProductResponseDto> getAllOfCategory(String categoryId,int pageNumber,int pageSize,String sortBy, String sortDir);
+
+        Page<ProductResponseDto> getAllLive(int pageNumber, int pageSize, String sortBy, String sortDir);
+
+        ProductResponseDto updateCategory(String productId,String categoryId);
+
 
 
 

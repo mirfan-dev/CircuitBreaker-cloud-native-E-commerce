@@ -1,173 +1,164 @@
 import React, { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { Editor } from "@tinymce/tinymce-react";
-import { createProductWithCategory, getAllCategories } from "../../services/category.service";
-import { createProduct, uploadProductImage } from "../../services/product.service";
+import { getAllCategroy } from "../../services/category.service";
+import { addProductImage } from "../../services/product.service";
 
+
+const INITIAL_PRODUCT_STATE = {
+  title: "",
+  description: "",
+  price: "",
+  discountPercentage: 0,
+  inStock: true,
+  live: false,
+  stockQuantity: 1,
+};
 
 const AddProduct = () => {
   const [loading, setLoading] = useState(false);
   const [categories, setCategories] = useState(undefined);
   const [selectedCategoryId, setSelectedCategoryId] = useState("none");
+  const [product, setProduct] = useState(INITIAL_PRODUCT_STATE);
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
 
-  // Ref for rich text editor
+  const fileInputRef = useRef(null);
   const editorRef = useRef(null);
 
   useEffect(() => {
-    getAllCategories(0, 1000)
+    getAllCategroy(0, 1000)
       .then((data) => {
-        console.log(data);
         setCategories(data);
       })
       .catch((error) => {
-        console.log(error);
+        console.error(error);
         toast.error("Error in loading categories");
       });
   }, []);
 
-  const [product, setProduct] = useState({
-    title: "",
-    description: "",
-    price: 0,
-    discountPercentage: 0,
-    quantity: 1,
-    stock: true,
-    live: false,
-    image: undefined,
-    imagePreview: undefined,
-  });
-
   const handleFieldChange = (event, property) => {
-    setProduct({
-      ...product,
-      [property]: event.target.value,
-    });
+    const { value } = event.target;
+    setProduct((prev) => ({
+      ...prev,
+      [property]: value,
+    }));
   };
 
   const clearForm = () => {
     if (editorRef.current) {
       editorRef.current.setContent("");
     }
-    setProduct({
-      title: "",
-      description: "",
-      price: 0,
-      discountPercentage: 0,
-      quantity: 1,
-      stock: true,
-      live: false,
-      image: undefined,
-      imagePreview: undefined,
-    });
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    setProduct(INITIAL_PRODUCT_STATE);
+    setImageFile(null);
+    setImagePreview(null);
     setSelectedCategoryId("none");
   };
 
-  const submitAddProductForm = (event) => {
+  const submitAddProductForm = async (event) => {
     event.preventDefault();
 
     if (!product.title || product.title.trim() === "") {
       toast.error("Product title is required");
       return;
     }
-    if (!product.description || product.description.trim() === "") {
-      toast.error("Product description is required");
+
+    if (product.price <= 0) {
+      toast.success("Invalid Price");
       return;
     }
-    if (Number(product.price) <= 0) {
-      toast.error("Invalid Price (must be greater than 0)");
-      return;
-    }
+
     if (
       Number(product.discountPercentage) < 0 ||
-      Number(product.discountPercentage) > 100
+      Number(product.discountPercentage) > 100 ||
+      Number(product.discountedPrice) >= Number(product.price)
     ) {
-      toast.error("Discount percentage must be between 0 and 100");
+      toast.error("Invalid DiscountedPrice");
       return;
     }
 
+    if (product.stockQuantity < 1) {
+      toast.error("Quantity must be at least 1");
+      return;
+    }
+
+    const productPayload = {
+      title: product.title.trim(),
+      description: product.description,
+      price: Number(product.price),
+      discountPercentage: Number(product.discountPercentage),
+      inStock: Boolean(product.inStock),
+      live: Boolean(product.live),
+      stockQuantity: Number(product.stockQuantity),
+    };
+
     setLoading(true);
+    try {
+      const data =
+        selectedCategoryId === "none"
+          ? await createProduct(productPayload)
+          : await createProductWithCategory(productPayload, selectedCategoryId);
 
-    if (selectedCategoryId === "none") {
-    createProduct(product)
-        .then((data) => {
-          console.log(data);
-          if (!product.image) {
-            toast.success("Product Added Successfully !!");
-            clearForm();
-            return;
-          }
+      const createdProductId =
+        data?.id || data?.productId || data?.data?.id || data?.data?.productId;
 
-          return uploadProductImage(product.image, data.productId || data.id)
-            .then((imgData) => {
-              console.log(imgData);
-              toast.success("Product & Image uploaded successfully");
-              clearForm();
-            })
-            .catch((error) => {
-              console.log(error);
-              toast.error("Product added but image upload failed");
-            });
-        })
-        .catch((error) => {
-          console.log(error);
-          toast.error("Error in creating product");
-        })
-        .finally(() => {
-          setLoading(false);
-        });
-    } else {
-      createProductWithCategory(product, selectedCategoryId)
-        .then((data) => {
-          console.log(data);
-          toast.success("Product created in category !!");
+      if (!imageFile) {
+        toast.success("Product added successfully!");
+        clearForm();
+        return;
+      }
 
-          if (!product.image) {
-            clearForm();
-            return;
-          }
+      if (!createdProductId) {
+        toast.warning(
+          "Product saved, but product ID was missing so image could not be uploaded.",
+        );
+        clearForm();
+        return;
+      }
 
-          return uploadProductImage(product.image, data.productId || data.id)
-            .then((data1) => {
-              console.log(data1);
-              toast.success("Image uploaded successfully");
-              clearForm();
-            })
-            .catch((error) => {
-              console.log(error);
-              toast.error("Error in uploading image");
-            });
-        })
-        .catch((error) => {
-          console.log(error);
-          toast.error("Error in creating product");
-        })
-        .finally(() => {
-          setLoading(false);
-        });
+      try {
+        // Note: product.service.js expects (imageFile, productId)
+        await addProductImage(createdProductId, imageFile);
+        toast.success("Product & image uploaded successfully!");
+      } catch (uploadError) {
+        console.error(
+          "Image upload error:",
+          uploadError?.response || uploadError,
+        );
+        toast.warning(
+          "Product saved! Image upload failed — you can upload the image later while updating the product.",
+        );
+      }
+
+      clearForm();
+    } catch (error) {
+      console.error("Create product error:", error?.response || error);
+      toast.error(
+        error?.response?.data?.message || "Error in creating product",
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleFileChange = (event) => {
-    const file = event.target.files[0];
+    const file = event.target.files?.[0];
     if (!file) return;
 
     if (file.type === "image/png" || file.type === "image/jpeg") {
       const reader = new FileReader();
       reader.onload = (r) => {
-        setProduct((prev) => ({
-          ...prev,
-          imagePreview: r.target.result,
-          image: file,
-        }));
+        setImagePreview(r.target.result);
+        setImageFile(file);
       };
       reader.readAsDataURL(file);
     } else {
-      toast.error("Invalid File! Please select a PNG or JPEG image.");
-      setProduct((prev) => ({
-        ...prev,
-        image: undefined,
-        imagePreview: undefined,
-      }));
+      toast.error("Invalid file! Please select a PNG or JPEG image.");
+      setImageFile(null);
+      setImagePreview(null);
       event.target.value = "";
     }
   };
@@ -245,8 +236,8 @@ const AddProduct = () => {
                 type="number"
                 min="1"
                 placeholder="1"
-                onChange={(e) => handleFieldChange(e, "quantity")}
-                value={product.quantity}
+                onChange={(e) => handleFieldChange(e, "stockQuantity")}
+                value={product.stockQuantity}
                 required
                 className="w-full px-3.5 py-2.5 text-sm bg-gray-50/50 border border-gray-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
               />
@@ -276,7 +267,6 @@ const AddProduct = () => {
 
           {/* Toggle Switches (Live & Stock) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-gray-50/80 rounded-xl border border-gray-200">
-            {/* Live Toggle */}
             <label className="flex items-center justify-between cursor-pointer">
               <span className="text-sm font-semibold text-gray-800">
                 Publish Product (Live)
@@ -285,22 +275,21 @@ const AddProduct = () => {
                 type="checkbox"
                 checked={product.live}
                 onChange={(e) =>
-                  setProduct({ ...product, live: e.target.checked })
+                  setProduct((prev) => ({ ...prev, live: e.target.checked }))
                 }
                 className="w-5 h-5 accent-blue-600 rounded cursor-pointer"
               />
             </label>
 
-            {/* In Stock Toggle */}
             <label className="flex items-center justify-between cursor-pointer border-t sm:border-t-0 sm:border-l sm:pl-4 border-gray-200 pt-3 sm:pt-0">
               <span className="text-sm font-semibold text-gray-800">
                 Available In Stock
               </span>
               <input
                 type="checkbox"
-                checked={product.stock}
+                checked={product.inStock}
                 onChange={(e) =>
-                  setProduct({ ...product, stock: e.target.checked })
+                  setProduct((prev) => ({ ...prev, inStock: e.target.checked }))
                 }
                 className="w-5 h-5 accent-emerald-600 rounded cursor-pointer"
               />
@@ -313,13 +302,13 @@ const AddProduct = () => {
               Product Image Banner
             </label>
 
-            {product.imagePreview && (
+            {imagePreview && (
               <div className="flex flex-col items-center justify-center p-2 bg-white rounded-xl border border-gray-200 shadow-2xs">
                 <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2">
                   Image Preview
                 </p>
                 <img
-                  src={product.imagePreview}
+                  src={imagePreview}
                   alt="Product Preview"
                   className="max-h-56 w-auto object-contain rounded-lg"
                 />
@@ -327,6 +316,7 @@ const AddProduct = () => {
             )}
 
             <input
+              ref={fileInputRef}
               type="file"
               accept="image/png, image/jpeg"
               onChange={handleFileChange}

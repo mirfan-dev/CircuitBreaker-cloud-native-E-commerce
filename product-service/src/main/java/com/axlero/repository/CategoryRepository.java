@@ -7,7 +7,7 @@ import java.util.List;
 
 public interface CategoryRepository extends JpaRepository<Category,String> {
 
-    List<Category> findByParentId(String id);
+    List<Category> findByTitle(String title);
 
-    boolean existsByName(String name);
+    boolean existsByTitle(String name);
 }

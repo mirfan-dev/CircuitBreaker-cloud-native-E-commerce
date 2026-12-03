@@ -32,9 +32,9 @@ public class CategoryServiceImpl implements CategoryService {
     public CategoryResponseDto createCategory(CategoryRequestDto dto) {
 
         // Guard against duplicate names (assumes Category.name is unique).
-        if (categoryRepository.existsByName(dto.getName())) {
+        if (categoryRepository.existsByTitle(dto.getTitle())) {
             throw new IllegalArgumentException(
-                    "Category already exists with name: " + dto.getName());
+                    "Category already exists with name: " + dto.getTitle());
         }
 
         Category category = categoryMapper.toEntity(dto);
@@ -53,15 +53,15 @@ public class CategoryServiceImpl implements CategoryService {
                         "Category not found: " + id));
 
         // If the name is being changed, ensure it's not taken by another category.
-        if (!category.getName().equals(dto.getName())
-                && categoryRepository.existsByName(dto.getName())) {
+        if (!category.getTitle().equals(dto.getTitle())
+                && categoryRepository.existsByTitle(dto.getTitle())) {
             throw new IllegalArgumentException(
-                    "Category already exists with name: " + dto.getName());
+                    "Category already exists with name: " + dto.getTitle());
         }
 
-        category.setName(dto.getName());
+        category.setTitle(dto.getTitle());
         category.setDescription(dto.getDescription());
-        category.setParentId(dto.getParentId());
+        category.setCoverImage(dto.getCoverImage());
 
         Category saved = categoryRepository.save(category);
         return categoryMapper.toResponseDto(saved);

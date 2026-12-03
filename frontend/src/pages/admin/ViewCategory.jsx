@@ -3,8 +3,9 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
 import InfiniteScroll from "react-infinite-scroll-component";
-import { deleteCategory, getAllCategories, updateCategory, updateCategoryOfProduct } from "../../services/category.service";
 import SingleCategoryView from "../../components/admin/SingleCategoryView";
+import { deleteCategory, getAllCategroy } from "../../services/category.service";
+import { udpateProductCategory } from "../../services/product.service";
 
 const ViewCategory = () => {
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -30,7 +31,7 @@ const ViewCategory = () => {
   // Initial load
   useEffect(() => {
     setLoading(true);
-    getAllCategories(0)
+    getAllCategroy(0)
       .then((data) => {
         setCategories(data);
       })
@@ -43,23 +44,21 @@ const ViewCategory = () => {
       });
   }, []);
 
-  // Infinite scroll next page
   useEffect(() => {
-    if (currentPage > 0) {
-      getAllCategories(currentPage)
-        .then((data) => {
-          setCategories((prev) => ({
-            ...data,
-            // Fixed: Safely append new content without mutating array
-            content: [...prev.content, ...data.content],
-          }));
-        })
-        .catch((error) => {
-          console.error(error);
-          toast.error("Error in loading category data");
-        });
-    }
-  }, [currentPage]);
+  if (currentPage > 0) {
+    getAllCategroy(currentPage)
+      .then((data) => {
+        setCategories((prev) => ({
+          ...data,
+          content: [...prev.content, ...data.content],
+        }));
+      })
+      .catch((error) => {
+        console.error(error);
+        toast.error("Error in loading category data");
+      });
+  }
+}, [currentPage]);
 
   const deleteCategoryMain = (categoryId) => {
     Swal.fire({
@@ -108,7 +107,7 @@ const ViewCategory = () => {
     event.preventDefault();
     setUpdateLoading(true);
 
-    updateCategoryOfProduct(selectedCategory)
+    udpateProductCategory(selectedCategory)
       .then((data) => {
         toast.success("Category Updated Successfully");
         setCategories((prev) => ({

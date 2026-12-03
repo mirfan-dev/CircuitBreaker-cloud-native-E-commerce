@@ -1,15 +1,24 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FaSearch } from "react-icons/fa";
 import {
+  addProductImage,
+  getAllProduct,
+  searchProduct,
+  udpateProductCategory,
+  updateProduct,
+} from "../../services/product.service";
+import {
   getProductImageUrl,
   PRODUCT_PAGE_SIZE,
 } from "../../services/helper.service";
-import { Editor } from "@tinymce/tinymce-react";
-import { toast } from "react-toastify";
-import { getAllCategories } from "../../services/category.service";
-import { getAllProducts, updateProduct, uploadProductImage } from "../../services/product.service";
 import SingleProductView from "../../components/admin/SingleProductView";
 import ShowHtml from "../../components/ShowHtml";
+import { Editor } from "@tinymce/tinymce-react";
+import {
+  getAllCategroy,
+  updateCategory,
+} from "../../services/category.service";
+import { toast } from "react-toastify";
 
 const ViewProduct = () => {
   const [product, setProduct] = useState(undefined);
@@ -23,61 +32,48 @@ const ViewProduct = () => {
     imagePreview: undefined,
   });
 
+  useEffect(() => {
+    getAllCategroy(0, 1000)
+      .then((data) => {
+        console.log(data);
+        setCategories(data);
+      })
+      .catch((error) => {
+        console.log(error);
+        toast.error("Error in loading categories");
+      });
+  }, []);
+
+  // for rich text editor
   const editorRef = useRef(null);
 
-  // View modal state
+  // view product state variable
   const [show, setShow] = useState(false);
-  const closeProductViewModal = () => setShow(false);
+
+  const closeProductViewModal = () => {
+    setShow(false);
+  };
   const openProductViewModal = (event, prod) => {
     setCurrentProduct(prod);
     setShow(true);
   };
 
-  // Edit modal state
+  // edit product state variable
   const [showEditModal, setShowEditModal] = useState(false);
-  const closeEditProductModal = () => setShowEditModal(false);
+
+  const closeEditProductModal = () => {
+    setShowEditModal(false);
+  };
   const openEditProductModel = (event, prod) => {
     setCurrentProduct(prod);
-    setCategoryChangeId(prod.category?.categoryId || "none");
+    setCategoryChangeId(
+      prod.categoryId || prod.category?.categoryId || "none"
+    );
     setShowEditModal(true);
   };
 
-  useEffect(() => {
-    getAllCategories(0, 1000)
-      .then((data) => {
-        setCategories(data);
-      })
-      .catch((error) => {
-        console.error(error);
-        toast.error("Error in loading categories");
-      });
-  }, []);
-
-  useEffect(() => {
-    getProduct(0, PRODUCT_PAGE_SIZE, "addedDate", "desc");
-  }, []);
-
-  const getProduct = (
-    pageNumber = 0,
-    pageSize = PRODUCT_PAGE_SIZE || 10,
-    sortBy = "addedDate",
-    sortDir = "desc"
-  ) => {
-    setLoading(true);
-    getAllProducts(pageNumber, pageSize, sortBy, sortDir)
-      .then((data) => {
-        setProduct(data);
-      })
-      .catch((error) => {
-        console.error(error);
-        toast.error("Error in getting products");
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  };
-
   const handleFieldChange = (event, property) => {
+    event.preventDefault();
     setCurrentProduct({
       ...currentProduct,
       [property]: event.target.value,
@@ -86,102 +82,166 @@ const ViewProduct = () => {
 
   const handleUpdateFormSubmit = (event) => {
     event.preventDefault();
-    if (!currentProduct.title || currentProduct.title.trim() === "") {
-      toast.error("Product title is required");
+    if (
+      currentProduct.title === undefined ||
+      currentProduct.title.trim() === ""
+    ) {
+      toast.success("Product title is required");
       return;
     }
-    if (!currentProduct.description || currentProduct.description.trim() === "") {
-      toast.error("Product description is required");
+    if (
+      currentProduct.description === undefined ||
+      currentProduct.description.trim() === ""
+    ) {
+      toast.success("Product description is required");
       return;
     }
-    if (Number(currentProduct.price) <= 0) {
-      toast.error("Invalid Price (must be > 0)");
+
+    if (currentProduct.price <= 0) {
+      toast.success("Invalid Price");
       return;
     }
     if (
       Number(currentProduct.discountPercentage) < 0 ||
       Number(currentProduct.discountPercentage) > 100
     ) {
-      toast.error("Invalid discount percentage");
+      toast.error("Invalid Discount Percentage");
       return;
     }
 
-    const prodId = currentProduct.productId || currentProduct.id;
+    // form submit api call
+    updateProduct(currentProduct, currentProduct.id).then((data) => {
+      console.log(data);
 
-    updateProduct(currentProduct, prodId).then((data) => {
-      toast.success("Details updated successfully!");
+      toast.success("Detail updated ", {
+        position: "top-right",
+      });
 
-      // Update image if changed
+      // update image also...
       if (imageUpdate.image && imageUpdate.imagePreview) {
-        uploadProductImage(imageUpdate.image, prodId)
+        addProductImage(imageUpdate.image, currentProduct.id)
           .then((imageData) => {
-            setCurrentProduct((prev) => ({
-              ...prev,
-              productImageName: imageData.imageName,
-            }));
-            toast.success("Image updated successfully");
-            setImageUpdate({ image: undefined, imagePreview: undefined });
+            console.log(imageData);
+            setCurrentProduct({
+              ...currentProduct,
+              imageUrl: imageData.imageUrl || imageData.imageName,
+            });
+            toast.success("image updaed", {
+              position: "top-right",
+            });
+
+            setImageUpdate({
+              image: undefined,
+              imagePreview: undefined,
+            });
           })
           .catch((error) => {
-            console.error(error);
-            toast.error("Error in updating image");
+            console.log(error);
+            toast.error("Error in updating image", {
+              position: "top-right",
+            });
           });
       }
 
-      // Category update
+      // category update:
       if (
-        categoryChangeId !== "none" &&
-        categoryChangeId !== currentProduct.category?.categoryId
+        categoryChangeId === "none" ||
+        categoryChangeId ===
+          (currentProduct.categoryId || currentProduct.category?.categoryId)
       ) {
-        udpateProductCategories(categoryChangeId, prodId)
+      } else {
+        udpateProductCategory(categoryChangeId, currentProduct.id)
           .then((catData) => {
-            toast.success("Category Updated");
-            setCurrentProduct((prev) => ({
-              ...prev,
+            console.log(catData);
+            toast.success("Category Updated ", {
+              position: "top-right",
+            });
+            setCurrentProduct({
+              ...currentProduct,
+              categoryId: categoryChangeId,
               category: catData.category,
-            }));
+            });
+
+            const newArray = product.content.map((p) => {
+              if (p.id === currentProduct.id) return catData;
+              return p;
+            });
+
+            setProduct({
+              ...product,
+              content: newArray,
+            });
           })
-          .catch((error) => console.error(error));
+          .catch((error) => {
+            console.log(error);
+          });
       }
 
-      // Update state locally
       const newArray = product.content.map((p) => {
-        const id = p.productId || p.id;
-        return id === prodId ? { ...p, ...data } : p;
+        if (p.id === currentProduct.id) return data;
+        return p;
       });
 
       setProduct({
         ...product,
         content: newArray,
       });
-
-      closeEditProductModal();
     });
   };
 
   const handleFileChange = (event) => {
-    const file = event.target.files[0];
+    event.preventDefault();
+    const file = event.target.files?.[0];
     if (!file) return;
 
+    console.log(file);
     if (file.type === "image/png" || file.type === "image/jpeg") {
+      // preview show
       const reader = new FileReader();
       reader.onload = (r) => {
         setImageUpdate({
           imagePreview: r.target.result,
           image: file,
         });
+
+        console.log(r.target.result);
       };
+
       reader.readAsDataURL(file);
     } else {
-      toast.error("Invalid File! Please select a PNG or JPEG.");
-      setImageUpdate({ image: undefined, imagePreview: undefined });
+      toast.error("Invalid File !!");
+      setImageUpdate({
+        image: undefined,
+        imagePreview: undefined,
+      });
     }
   };
 
-  const updateProductList = (productId) => {
-    const newArray = product.content.filter(
-      (p) => (p.productId || p.id) !== productId
-    );
+  useEffect(() => {
+    getProduct(0, PRODUCT_PAGE_SIZE, "addedDate", "desc");
+  }, []);
+
+  const getProduct = (
+    pageNumber = 0,
+    pageSize = 10,
+    sortBy = "addedDate",
+    sortDir = "desc"
+  ) => {
+    getAllProduct(pageNumber, pageSize, sortBy, sortDir)
+      .then((data) => {
+        console.log(data);
+        setProduct({
+          ...data,
+        });
+      })
+      .catch((error) => {
+        console.log(error);
+        toast.error("Error in getting user data");
+      });
+  };
+
+  const updateProductList = (id) => {
+    const newArray = product.content.filter((p) => p.id != id);
     setProduct({
       ...product,
       content: newArray,
@@ -196,9 +256,11 @@ const ViewProduct = () => {
 
     searchProduct(searchQuery.trim())
       .then((data) => {
+        console.log("Search results:", data);
         if (Array.isArray(data)) {
           if (data.length === 0) {
-            toast.info("No results found");
+            toast.info("No result found");
+            setProduct(null);
           } else {
             setProduct({
               content: data,
@@ -210,443 +272,574 @@ const ViewProduct = () => {
         }
       })
       .catch((error) => {
-        console.error(error);
-        toast.error("Error while searching products");
+        console.log(error);
+        toast.error("Something went wrong");
       });
   };
 
-  /* ---------------- VIEW PRODUCT MODAL ---------------- */
-  const viewProductModalView = () => {
-    if (!show || !currentProduct) return null;
-    const prodId = currentProduct.productId || currentProduct.id;
-
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs">
-        <div className="bg-white w-full max-w-2xl max-h-[90vh] rounded-2xl shadow-xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/70">
-            <h3 className="font-bold text-gray-900 text-lg truncate pr-4">
-              {currentProduct.title || currentProduct.name}
-            </h3>
-            <button
-              onClick={closeProductViewModal}
-              className="text-gray-400 hover:text-gray-600 p-1 rounded-lg"
-            >
-              ✕
-            </button>
-          </div>
-
-          <div className="p-4 sm:p-6 overflow-y-auto space-y-5 text-sm">
-            {/* Image Banner */}
-            <div className="w-full flex justify-center bg-gray-50 rounded-xl p-3 border border-gray-100">
-              <img
-                src={getProductImageUrl(prodId)}
-                alt="Product"
-                onError={(e) => {
-                  e.target.src = "https://placehold.co/400x300?text=Product";
-                }}
-                className="max-h-56 object-contain rounded-lg"
-              />
-            </div>
-
-            {/* Details Table */}
-            <div className="border border-gray-200 rounded-xl overflow-hidden text-xs sm:text-sm">
-              <table className="min-w-full divide-y divide-gray-200">
-                <tbody className="divide-y divide-gray-100 text-gray-700">
-                  <tr className="bg-gray-50/50">
-                    <td className="px-4 py-2.5 font-semibold text-gray-500 w-1/3">Product ID</td>
-                    <td className="px-4 py-2.5 font-mono text-gray-900">{prodId}</td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-2.5 font-semibold text-gray-500">Price</td>
-                    <td className="px-4 py-2.5 font-bold text-gray-900">₹ {currentProduct.price}</td>
-                  </tr>
-                  <tr className="bg-gray-50/50">
-                    <td className="px-4 py-2.5 font-semibold text-gray-500">Discount Percentage</td>
-                    <td className="px-4 py-2.5 font-medium">{currentProduct.discountPercentage}%</td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-2.5 font-semibold text-gray-500">Quantity</td>
-                    <td className="px-4 py-2.5 font-medium">{currentProduct.quantity}</td>
-                  </tr>
-                  <tr className="bg-gray-50/50">
-                    <td className="px-4 py-2.5 font-semibold text-gray-500">Live Status</td>
-                    <td className="px-4 py-2.5 font-semibold">
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] ${currentProduct.live ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>
-                        {currentProduct.live ? "Live" : "Draft"}
-                      </span>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-2.5 font-semibold text-gray-500">Stock Availability</td>
-                    <td className="px-4 py-2.5 font-semibold">
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] ${currentProduct.stock ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>
-                        {currentProduct.stock ? "In Stock" : "Out of Stock"}
-                      </span>
-                    </td>
-                  </tr>
-                  <tr className="bg-gray-50/50">
-                    <td className="px-4 py-2.5 font-semibold text-gray-500">Category</td>
-                    <td className="px-4 py-2.5 font-medium">{currentProduct.category?.title || "None"}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* Description Html View */}
-            <div>
-              <h4 className="font-semibold text-gray-900 mb-1">Description</h4>
-              <div className="p-3 bg-gray-50 rounded-xl border border-gray-100 text-xs sm:text-sm text-gray-700 leading-relaxed">
-                <ShowHtml htmlText={currentProduct.description} />
-              </div>
-            </div>
-          </div>
-
-          <div className="px-6 py-3 border-t border-gray-100 bg-gray-50/70 flex justify-end">
-            <button
-              onClick={closeProductViewModal}
-              className="px-5 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-100"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  /* ---------------- EDIT PRODUCT MODAL ---------------- */
   const editProductModalView = () => {
-    if (!showEditModal || !currentProduct) return null;
-    const prodId = currentProduct.productId || currentProduct.id;
-
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs">
-        <div className="bg-white w-full max-w-3xl max-h-[90vh] rounded-2xl shadow-xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/70">
-            <h3 className="font-bold text-gray-900 text-lg">Edit Product</h3>
-            <button
-              onClick={closeEditProductModal}
-              className="text-gray-400 hover:text-gray-600 p-1 rounded-lg"
-            >
-              ✕
-            </button>
-          </div>
-
-          <form onSubmit={handleUpdateFormSubmit} className="flex flex-col flex-1 overflow-hidden">
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
-              {/* Title */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
-                  Product Title
-                </label>
-                <input
-                  type="text"
-                  value={currentProduct.title || ""}
-                  onChange={(e) => handleFieldChange(e, "title")}
-                  required
-                  className="w-full px-3.5 py-2 text-sm bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              {/* Price & Discount */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
-                    Price (₹)
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={currentProduct.price || ""}
-                    onChange={(e) => handleFieldChange(e, "price")}
-                    required
-                    className="w-full px-3.5 py-2 text-sm bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
-                    Discount (%)
-                  </label>
-                  <input
-                    type="number"
-                    value={currentProduct.discountPercentage || ""}
-                    onChange={(e) => handleFieldChange(e, "discountPercentage")}
-                    className="w-full px-3.5 py-2 text-sm bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
-                    Quantity
-                  </label>
-                  <input
-                    type="number"
-                    value={currentProduct.quantity || ""}
-                    onChange={(e) => handleFieldChange(e, "quantity")}
-                    required
-                    className="w-full px-3.5 py-2 text-sm bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
-
-              {/* Image Preview & Upload */}
-              <div className="p-3 bg-gray-50 rounded-xl border border-dashed border-gray-300 space-y-2">
-                <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                  Product Image Banner
-                </label>
-                <div className="flex justify-center">
-                  <img
-                    src={
-                      imageUpdate.imagePreview
-                        ? imageUpdate.imagePreview
-                        : getProductImageUrl(prodId)
-                    }
-                    alt="Preview"
-                    className="h-36 object-contain rounded-lg"
-                  />
-                </div>
-                <input
-                  type="file"
-                  accept="image/png, image/jpeg"
-                  onChange={handleFileChange}
-                  className="w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
-                />
-              </div>
-
-              {/* Switches */}
-              <div className="grid grid-cols-2 gap-4 p-3 bg-gray-50 rounded-xl border border-gray-200">
-                <label className="flex items-center justify-between cursor-pointer">
-                  <span className="text-xs sm:text-sm font-semibold text-gray-800">Live</span>
-                  <input
-                    type="checkbox"
-                    checked={currentProduct.live || false}
-                    onChange={() =>
-                      setCurrentProduct({ ...currentProduct, live: !currentProduct.live })
-                    }
-                    className="w-5 h-5 accent-blue-600 rounded cursor-pointer"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between cursor-pointer border-l border-gray-200 pl-4">
-                  <span className="text-xs sm:text-sm font-semibold text-gray-800">In Stock</span>
-                  <input
-                    type="checkbox"
-                    checked={currentProduct.stock || false}
-                    onChange={() =>
-                      setCurrentProduct({ ...currentProduct, stock: !currentProduct.stock })
-                    }
-                    className="w-5 h-5 accent-emerald-600 rounded cursor-pointer"
-                  />
-                </label>
-              </div>
-
-              {/* Category Select */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
-                  Category
-                </label>
-                <select
-                  value={categoryChangeId}
-                  onChange={(e) => setCategoryChangeId(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="none">None</option>
-                  {categories?.content?.map((cat) => (
-                    <option key={cat.categoryId || cat.id} value={cat.categoryId || cat.id}>
-                      {cat.title || cat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Rich Text Editor */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
-                  Product Description
-                </label>
-                <div className="border border-gray-300 rounded-xl overflow-hidden">
-                  <Editor
-                    apiKey="jyia2e9qfugomj2sc4jn4ptcfm0o1r1xi5nrt6dy22gde88b"
-                    onInit={(evt, editor) => (editorRef.current = editor)}
-                    value={currentProduct.description || ""}
-                    init={{
-                      height: 250,
-                      menubar: false,
-                      plugins: ["advlist", "autolink", "lists", "link", "charmap", "preview", "wordcount"],
-                      toolbar: "undo redo | blocks | bold italic forecolor | bullist numlist outdent indent | removeformat",
-                      content_style: "body { font-family:Inter,sans-serif; font-size:14px; }",
-                    }}
-                    onEditorChange={(content) =>
-                      setCurrentProduct({ ...currentProduct, description: content })
-                    }
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="px-6 py-3 border-t border-gray-100 bg-gray-50/70 flex justify-end gap-2">
+      showEditModal &&
+      currentProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6 backdrop-blur-xs">
+          <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-6 py-4">
+              <h3 className="text-lg font-bold text-gray-800">
+                Update Product
+              </h3>
               <button
                 type="button"
                 onClick={closeEditProductModal}
-                className="px-4 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-100"
+                className="rounded-lg p-1.5 text-gray-500 transition hover:bg-gray-200 hover:text-gray-800"
+                aria-label="Close modal"
               >
-                Close
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:scale-95 rounded-xl shadow-xs transition-all"
-              >
-                Save Changes
+                ✕
               </button>
             </div>
-          </form>
+
+            {/* Modal Body */}
+            <form
+              onSubmit={handleUpdateFormSubmit}
+              className="flex flex-1 flex-col overflow-hidden"
+            >
+              <div className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+                {/* Title */}
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                    Product Title
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Enter Here"
+                    onChange={(event) => handleFieldChange(event, "title")}
+                    value={currentProduct.title || ""}
+                    className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+
+                {/* Price & Discount */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                      Product Price
+                    </label>
+                    <input
+                      type="number"
+                      placeholder="Enter Here"
+                      onChange={(event) => handleFieldChange(event, "price")}
+                      value={currentProduct.price ?? ""}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                      Product discountPercentage
+                    </label>
+                    <input
+                      type="number"
+                      placeholder="Enter Here"
+                      onChange={(event) => {
+                        handleFieldChange(event, "discountPercentage");
+                      }}
+                      value={currentProduct.discountPercentage ?? 0}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    />
+                  </div>
+                </div>
+
+                {/* Product Stock Quantity */}
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                    Product Stock Quantity
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="Enter Here"
+                    onChange={(event) =>
+                      handleFieldChange(event, "stockQuantity")
+                    }
+                    value={currentProduct.stockQuantity ?? 0}
+                    className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-gray-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+
+                {/* Product Image */}
+                <div className="space-y-3 rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-4">
+                  <div className="text-center">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                      Image Preview
+                    </p>
+                    <img
+                      src={
+                        imageUpdate.imagePreview
+                          ? imageUpdate.imagePreview
+                          : getProductImageUrl(currentProduct.id)
+                      }
+                      className="mx-auto h-[400px] max-w-full rounded-lg object-contain"
+                      alt=""
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                      Select Product
+                    </label>
+                    <input
+                      type="file"
+                      onChange={(event) => handleFileChange(event)}
+                      className="w-full cursor-pointer text-xs text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                    />
+                  </div>
+                </div>
+
+                {/* Live & In Stock Switches */}
+                <div className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2">
+                  <label className="flex cursor-pointer items-center justify-between">
+                    <span className="text-sm font-semibold text-gray-700">
+                      Live
+                    </span>
+                    <div className="relative inline-flex items-center">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(currentProduct.live)}
+                        onChange={() =>
+                          setCurrentProduct({
+                            ...currentProduct,
+                            live: !currentProduct.live,
+                          })
+                        }
+                        className="peer sr-only"
+                      />
+                      <div className="h-6 w-11 rounded-full bg-gray-300 transition after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:bg-blue-600 peer-checked:after:translate-x-5" />
+                    </div>
+                  </label>
+
+                  <label className="flex cursor-pointer items-center justify-between border-t border-gray-200 pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
+                    <span className="text-sm font-semibold text-gray-700">
+                      In Stock
+                    </span>
+                    <div className="relative inline-flex items-center">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(currentProduct.inStock)}
+                        onChange={() =>
+                          setCurrentProduct({
+                            ...currentProduct,
+                            inStock: !currentProduct.inStock,
+                          })
+                        }
+                        className="peer sr-only"
+                      />
+                      <div className="h-6 w-11 rounded-full bg-gray-300 transition after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:bg-emerald-600 peer-checked:after:translate-x-5" />
+                    </div>
+                  </label>
+                </div>
+
+                {/* Description */}
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                    Product Description
+                  </label>
+                  <div className="overflow-hidden rounded-xl border border-gray-300">
+                    <Editor
+                      apiKey="jyia2e9qfugomj2sc4jn4ptcfm0o1r1xi5nrt6dy22gde88b"
+                      onInit={(evt, editor) => (editorRef.current = editor)}
+                      init={{
+                        height: 380,
+                        menubar: true,
+                        plugins: [
+                          "advlist",
+                          "autolink",
+                          "lists",
+                          "link",
+                          "image",
+                          "charmap",
+                          "preview",
+                          "anchor",
+                          "searchreplace",
+                          "visualblocks",
+                          "code",
+                          "fullscreen",
+                          "insertdatetime",
+                          "media",
+                          "table",
+                          "code",
+                          "help",
+                          "wordcount",
+                        ],
+                        toolbar:
+                          "undo redo | blocks | " +
+                          "bold italic forecolor | alignleft aligncenter " +
+                          "alignright alignjustify | bullist numlist outdent indent | " +
+                          "removeformat | help",
+                        content_style:
+                          "body { font-family:Helvetica,Arial,sans-serif; font-size:14px }",
+                      }}
+                      value={currentProduct.description || ""}
+                      onEditorChange={() =>
+                        setCurrentProduct({
+                          ...currentProduct,
+                          description: editorRef.current.getContent(),
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                {/* Category */}
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                    Select Category
+                  </label>
+                  <select
+                    value={categoryChangeId}
+                    onChange={(event) => {
+                      setCategoryChangeId(event.target.value);
+                    }}
+                    className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                  >
+                    <option value="none">None</option>
+                    {categories &&
+                      categories.content.map((cat) => (
+                        <option
+                          value={cat.categoryId || cat.id}
+                          key={cat.categoryId || cat.id}
+                        >
+                          {cat.title || cat.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-center gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4">
+                <button
+                  type="submit"
+                  className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-emerald-700"
+                >
+                  Save Changes
+                </button>
+                <button
+                  type="button"
+                  onClick={closeEditProductModal}
+                  className="rounded-xl bg-rose-600 px-5 py-2 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-rose-700"
+                >
+                  Close
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-      </div>
+      )
     );
   };
 
-  /* ---------------- MAIN VIEW ---------------- */
-  return (
-    <div className="w-full max-w-6xl mx-auto py-4 sm:py-6 px-2 sm:px-4 space-y-6">
-      {/* Header & Search */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-100 pb-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
-            View Products
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-500">
-            Browse and manage your product listings.
-          </p>
-        </div>
+  const viewProductModalView = () => {
+    return (
+      show &&
+      currentProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6 backdrop-blur-xs">
+          <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-6 py-4">
+              <h3 className="text-lg font-bold text-gray-800">
+                {currentProduct.title}
+              </h3>
+              <button
+                type="button"
+                onClick={closeProductViewModal}
+                className="rounded-lg p-1.5 text-gray-500 transition hover:bg-gray-200 hover:text-gray-800"
+                aria-label="Close modal"
+              >
+                ✕
+              </button>
+            </div>
 
-        {/* Search */}
-        <div className="flex items-center gap-2 w-full sm:w-80">
-          <div className="relative flex-1">
-            <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+            {/* Modal Body */}
+            <div className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+              {/* Image */}
+              <div className="flex justify-center rounded-xl border border-gray-200 bg-gray-50 p-3">
+                <img
+                  src={getProductImageUrl(currentProduct.id)}
+                  className="h-[400px] max-w-full rounded-lg object-contain"
+                  alt=""
+                />
+              </div>
+
+              {/* Information Table */}
+              <div className="overflow-x-auto rounded-xl border border-gray-200">
+                <table className="w-full border-collapse text-center text-sm text-gray-700">
+                  <thead className="bg-gray-100 text-xs font-semibold uppercase text-gray-600">
+                    <tr className="border-b border-gray-200">
+                      <th className="border-r border-gray-200 px-4 py-3">
+                        Info
+                      </th>
+                      <th className="px-4 py-3">Value</th>
+                    </tr>
+                  </thead>
+
+                  <tbody className="divide-y divide-gray-200 [&>tr:nth-child(even)]:bg-gray-50">
+                    <tr>
+                      <td className="border-r border-gray-200 px-4 py-3">
+                        Product Id
+                      </td>
+                      <td className="px-4 py-3 font-bold">
+                        {currentProduct.id}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border-r border-gray-200 px-4 py-3">
+                        Stock Quantity
+                      </td>
+                      <td className="px-4 py-3 font-bold">
+                        {currentProduct.stockQuantity}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border-r border-gray-200 px-4 py-3">
+                        Price
+                      </td>
+                      <td className="px-4 py-3 font-bold">
+                        {currentProduct.price} ₹
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border-r border-gray-200 px-4 py-3">
+                        Discount Percentage
+                      </td>
+                      <td className="px-4 py-3 font-bold">
+                        {currentProduct.discountPercentage} %
+                      </td>
+                    </tr>
+                    <tr
+                      className={
+                        currentProduct.live ? "" : "bg-red-50 text-red-700"
+                      }
+                    >
+                      <td className="border-r border-gray-200 px-4 py-3">
+                        Live
+                      </td>
+                      <td className="px-4 py-3 font-bold">
+                        {currentProduct.live ? "True" : "False"}
+                      </td>
+                    </tr>
+                    <tr
+                      className={
+                        currentProduct.inStock ? "" : "bg-red-50 text-red-700"
+                      }
+                    >
+                      <td className="border-r border-gray-200 px-4 py-3">
+                        In Stock
+                      </td>
+                      <td className="px-4 py-3 font-bold">
+                        {currentProduct.inStock ? "In Stock" : "Not in Stock"}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border-r border-gray-200 px-4 py-3">
+                        Category
+                      </td>
+                      <td className="px-4 py-3 font-bold">
+                        {currentProduct.category?.title ||
+                          currentProduct.categoryId}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Description */}
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <ShowHtml htmlText={currentProduct.description} />
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex justify-end border-t border-gray-200 bg-gray-50 px-6 py-3">
+              <button
+                type="button"
+                onClick={closeProductViewModal}
+                className="rounded-xl bg-gray-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-gray-700"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )
+    );
+  };
+
+  const totalPages = Math.max(product?.totalPages ?? 0, 0);
+
+  const productView = () => {
+    return (
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+        <h4 className="mb-4 text-xl font-bold text-gray-800">View Products</h4>
+
+        {/* Search Product */}
+        <div className="mb-5">
+          <label className="mb-2 block text-sm font-bold text-gray-700">
+            Search Product
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
             <input
               type="text"
               placeholder="Search products..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && searchProducts()}
-              className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-full border border-gray-300 px-4 py-2 text-sm text-gray-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
             />
+            <button
+              type="button"
+              onClick={searchProducts}
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-gray-300 bg-white px-5 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100"
+            >
+              <FaSearch className="text-xs" />
+              <span>Search</span>
+            </button>
           </div>
-          <button
-            onClick={searchProducts}
-            className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-95 rounded-xl transition-all shadow-xs"
-          >
-            Search
-          </button>
         </div>
+
+        {/* Table */}
+        <div className="overflow-x-auto rounded-xl border border-gray-200 [&::-webkit-scrollbar]:hidden">
+          <table className="w-full border-collapse text-center text-sm text-gray-700">
+            <thead className="bg-gray-100 text-xs font-semibold uppercase tracking-wider text-gray-600">
+              <tr className="border-b border-gray-200">
+                <th className="px-3 py-3">SN</th>
+                <th className="px-3 py-3">Title</th>
+                <th className="px-3 py-3">Stock Quantity</th>
+                <th className="px-3 py-3">Price</th>
+                <th className="px-3 py-3">Discount Percentage</th>
+                <th className="px-3 py-3">Live</th>
+                <th className="px-3 py-3">In Stock</th>
+                <th className="px-3 py-3">Category</th>
+                <th className="px-3 py-3">Date</th>
+                <th className="px-3 py-3">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200 [&>tr:nth-child(even)]:bg-gray-50 [&>tr]:hover:bg-gray-100/70">
+              {product?.content?.map((prod, index) => (
+                <SingleProductView
+                  key={prod.id || index}
+                  index={index}
+                  product={prod}
+                  updateProductList={updateProductList}
+                  openProductViewModal={openProductViewModal}
+                  openEditProductModel={openEditProductModel}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        {totalPages > 0 && (
+          <div className="mt-4 flex justify-end">
+            <nav
+              aria-label="Product pagination"
+              className="inline-flex items-center -space-x-px rounded-lg shadow-xs"
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  getProduct(0, PRODUCT_PAGE_SIZE, "addedDate", "desc")
+                }
+                disabled={product.first || product.number === 0}
+                className="rounded-l-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                &laquo;
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  getProduct(
+                    product.number - 1,
+                    PRODUCT_PAGE_SIZE,
+                    "addedDate",
+                    "desc"
+                  )
+                }
+                disabled={product.number === 0}
+                className="border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                &lsaquo;
+              </button>
+
+              {Array.from({ length: totalPages }, (_, item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() =>
+                    getProduct(item, PRODUCT_PAGE_SIZE, "addedDate", "desc")
+                  }
+                  className={`border px-3 py-1.5 text-sm font-medium transition ${
+                    product.number === item
+                      ? "z-10 border-blue-600 bg-blue-600 text-white"
+                      : "border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                  }`}
+                >
+                  {item + 1}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                onClick={() =>
+                  getProduct(
+                    product.number + 1,
+                    PRODUCT_PAGE_SIZE,
+                    "addedDate",
+                    "desc"
+                  )
+                }
+                disabled={product.number >= totalPages - 1}
+                className="border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                &rsaquo;
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  getProduct(
+                    totalPages - 1,
+                    PRODUCT_PAGE_SIZE,
+                    "addedDate",
+                    "desc"
+                  )
+                }
+                disabled={product.last || product.number >= totalPages - 1}
+                className="rounded-r-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                &raquo;
+              </button>
+            </nav>
+          </div>
+        )}
       </div>
+    );
+  };
 
-      {loading && (
-        <div className="flex flex-col items-center justify-center py-16 space-y-2">
-          <div className="h-9 w-9 animate-spin rounded-full border-3 border-blue-600 border-t-transparent" />
-          <p className="text-xs text-gray-400 font-medium">Loading products...</p>
-        </div>
-      )}
-
-      {/* Products Table (Desktop) */}
-      {!loading && product?.content?.length > 0 && (
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200 text-left text-xs sm:text-sm">
-              <thead className="bg-gray-50 font-semibold text-gray-600">
-                <tr>
-                  <th className="px-4 py-3">SN</th>
-                  <th className="px-4 py-3">Title</th>
-                  <th className="px-4 py-3">Qty</th>
-                  <th className="px-4 py-3">Price</th>
-                  <th className="px-4 py-3">Discount</th>
-                  <th className="px-4 py-3">Live</th>
-                  <th className="px-4 py-3">Stock</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 text-gray-700">
-                {product.content.map((prod, index) => (
-                  <SingleProductView
-                    key={prod.productId || prod.id || index}
-                    index={index}
-                    product={prod}
-                    updateProductList={updateProductList}
-                    openProductViewModal={openProductViewModal}
-                    openEditProductModel={openEditProductModel}
-                  />
-                ))}
-              </tbody>
-            </table>
+  return (
+    <>
+      <div className="w-full p-4 sm:p-6">
+        {product ? (
+          productView()
+        ) : (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-center text-amber-800">
+            <h3 className="text-lg font-semibold">Product not Found</h3>
           </div>
-
-          {/* Pagination Controls */}
-          {product.totalPages > 1 && (
-            <div className="flex flex-wrap items-center justify-between p-4 border-t border-gray-100 gap-2 text-xs">
-              <span className="text-gray-500">
-                Page {product.number + 1} of {product.totalPages}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  disabled={product.number === 0}
-                  onClick={() => getProduct(0, PRODUCT_PAGE_SIZE, "addedDate", "desc")}
-                  className="px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-lg disabled:opacity-40"
-                >
-                  First
-                </button>
-                <button
-                  disabled={product.number === 0}
-                  onClick={() => getProduct(product.number - 1, PRODUCT_PAGE_SIZE, "addedDate", "desc")}
-                  className="px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-lg disabled:opacity-40"
-                >
-                  Prev
-                </button>
-
-                {[...Array(product.totalPages)].map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={() => getProduct(i, PRODUCT_PAGE_SIZE, "addedDate", "desc")}
-                    className={`px-3 py-1.5 rounded-lg font-semibold ${
-                      product.number === i
-                        ? "bg-blue-600 text-white"
-                        : "bg-gray-50 border border-gray-200 text-gray-700 hover:bg-gray-100"
-                    }`}
-                  >
-                    {i + 1}
-                  </button>
-                ))}
-
-                <button
-                  disabled={product.number === product.totalPages - 1}
-                  onClick={() => getProduct(product.number + 1, PRODUCT_PAGE_SIZE, "addedDate", "desc")}
-                  className="px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-lg disabled:opacity-40"
-                >
-                  Next
-                </button>
-                <button
-                  disabled={product.last}
-                  onClick={() => getProduct(product.totalPages - 1, PRODUCT_PAGE_SIZE, "addedDate", "desc")}
-                  className="px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-lg disabled:opacity-40"
-                >
-                  Last
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {!loading && (!product || product.content?.length === 0) && (
-        <div className="text-center py-16 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
-          <p className="text-sm font-semibold text-gray-700">No products found</p>
-          <p className="text-xs text-gray-400 mt-1">Check back later or add new products.</p>
-        </div>
-      )}
-
-      {/* Modals */}
+        )}
+      </div>
       {viewProductModalView()}
       {editProductModalView()}
-    </div>
+    </>
   );
 };
 
