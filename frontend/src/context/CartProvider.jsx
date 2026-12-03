@@ -2,89 +2,96 @@ import React, { useContext, useEffect, useState } from "react";
 import UserContext from "./user.context";
 import {
   addItemToCart,
+  clearCart,
   getCartByUserId,
   removeItemFromCart,
 } from "../services/cart.service";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
-import withReactContent from "sweetalert2-react-content";
-import CartContext from "./cartContext";
+import CartContext from "./CartContext";
 
 const CartProvider = ({ children }) => {
   const { isLogin, userData } = useContext(UserContext);
   const [cart, setCart] = useState(null);
-  const [heading, setHeading] = useState("Initial value");
-   const MySwal = withReactContent(Swal);
+
+  const userId = userData?.user?.id || userData?.user?.userId;
 
   useEffect(() => {
-    if (isLogin) {
-      loadUserCart(userData.user.userId);
+    if (isLogin && userId) {
+      loadUserCart(userId);
     } else {
       setCart(null);
     }
-  }, [isLogin]);
+  }, [isLogin, userId]);
 
-  const loadUserCart = async (userId) => {
+  const loadUserCart = async (id) => {
     try {
-      const data = await getCartByUserId(userId);
-      console.log(data);
-      setCart({
-        ...data,
-      });
+      const data = await getCartByUserId(id);
+      setCart({ ...data });
     } catch (error) {
-      console.log(error);
+      console.error("Failed to load user cart:", error);
       setCart({ items: [] });
     }
   };
 
-  // add item to cart
   const addItem = async (quantity, productId, next) => {
     try {
-      if (!isLogin) {
-       
-
-        MySwal.fire({
+      if (!isLogin || !userId) {
+        Swal.fire({
           title: "Not Logged In",
           html: `
-      <div class="alert alert-danger border-0">
-        Please do login to add items to cart
-      </div>
-    `,
+            <div class="rounded-lg bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700 border border-rose-200">
+              Please login to add items to cart
+            </div>
+          `,
           icon: "error",
         });
-
         return;
       }
-      const result = await addItemToCart(
-        userData.user.userId,
-        productId,
-        quantity,
-      );
+
+      const result = await addItemToCart(userId, productId, quantity);
       setCart({ ...result });
       if (next) {
         next();
       }
     } catch (error) {
-      console.log(error);
-      toast.error("error in add product in cart");
+      console.error("Error adding item to cart:", error);
+      toast.error(
+        error?.response?.data?.message || "Error adding product to cart"
+      );
     }
   };
 
-  // remove item to cart
   const removeItem = async (itemId) => {
+    if (!userId) return;
     try {
-      await removeItemFromCart(userData.user.userId, itemId);
-
-      const newCartItems = cart.items.filter(
-        (item) => item.cartItemId !== itemId,
+      await removeItemFromCart(userId, itemId);
+      setCart((prev) =>
+        prev
+          ? {
+              ...prev,
+              items: (prev.items || []).filter(
+                (item) => item.cartItemId !== itemId
+              ),
+            }
+          : prev
       );
-
-      setCart({
-        ...cart,
-        items: newCartItems,
-      });
+      toast.success("Item removed from cart");
     } catch (error) {
-      console.log(error);
+      console.error("Error removing item from cart:", error);
+      toast.error(
+        error?.response?.data?.message || "Failed to remove item from cart"
+      );
+    }
+  };
+
+  const clearUserCart = async () => {
+    if (!userId) return;
+    try {
+      await clearCart(userId);
+      setCart((prev) => (prev ? { ...prev, items: [] } : { items: [] }));
+    } catch (error) {
+      console.error("Error clearing cart:", error);
     }
   };
 
@@ -95,6 +102,8 @@ const CartProvider = ({ children }) => {
         setCart,
         addItem,
         removeItem,
+        clearUserCart,
+        refreshCart: () => userId && loadUserCart(userId),
       }}
     >
       {children}

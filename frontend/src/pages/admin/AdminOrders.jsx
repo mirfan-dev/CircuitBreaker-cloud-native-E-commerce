@@ -15,6 +15,7 @@ const ORDER_STATUS_LIST = [
   "SHIPPED",
   "DELIVERED",
   "CANCELLED",
+  "RETURNED",
 ];
 
 const statusBadgeColor = {
@@ -23,6 +24,7 @@ const statusBadgeColor = {
   SHIPPED: "bg-purple-100 text-purple-800 border-purple-200",
   DELIVERED: "bg-emerald-100 text-emerald-800 border-emerald-200",
   CANCELLED: "bg-rose-100 text-rose-800 border-rose-200",
+  RETURNED: "bg-gray-100 text-gray-800 border-gray-200",
 };
 
 const AdminOrders = () => {
@@ -31,11 +33,9 @@ const AdminOrders = () => {
   const [selectedStatus, setSelectedStatus] = useState("");
   const [currentPage, setCurrentPage] = useState(0);
 
-  // View modal state
   const [show, setShow] = useState(false);
   const handleClose = () => setShow(false);
 
-  // Update status modal state
   const [updateShow, setUpdateShow] = useState(false);
   const handleUpdateClose = () => setUpdateShow(false);
 
@@ -53,29 +53,29 @@ const AdminOrders = () => {
   };
 
   useEffect(() => {
-    getOrdersLocally();
+    getOrdersLocally(0);
   }, []);
 
   useEffect(() => {
     if (currentPage > 0) {
-      getOrdersLocally();
+      getOrdersLocally(currentPage);
     }
   }, [currentPage]);
 
-  const getOrdersLocally = async () => {
+  const getOrdersLocally = async (page = 0) => {
     try {
       const data = await getAllOrders(
-        currentPage,
+        page,
         ADMIN_ORDER_PAGE_SIZE || 10,
         "orderDate",
         "desc"
       );
-      if (currentPage === 0) {
+      if (page === 0) {
         setOrdersData(data);
       } else {
         setOrdersData((prev) => ({
           ...data,
-          content: [...prev.content, ...data.content],
+          content: [...(prev?.content || []), ...(data.content || [])],
         }));
       }
     } catch (e) {
@@ -88,7 +88,6 @@ const AdminOrders = () => {
     setCurrentPage((prev) => prev + 1);
   };
 
-  // Update order status only
   const handleOrderUpdate = async (event) => {
     event.preventDefault();
     if (!selectedOrder?.orderId || !selectedStatus) return;
@@ -98,7 +97,6 @@ const AdminOrders = () => {
       await updateOrderStatus(selectedOrder.orderId, selectedStatus);
       toast.success(`Order status updated to ${selectedStatus}`);
 
-      // Update state locally
       const updatedList = ordersData.content.map((item) => {
         if (item.orderId === selectedOrder.orderId) {
           return { ...item, status: selectedStatus };
@@ -120,7 +118,6 @@ const AdminOrders = () => {
     }
   };
 
-  /* ---------------- VIEW ORDER DETAILS MODAL ---------------- */
   const viewOrderModal = () => {
     if (!show || !selectedOrder) return null;
 
@@ -129,8 +126,7 @@ const AdminOrders = () => {
 
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs">
-        <div className="bg-white w-full max-w-2xl max-h-[90vh] rounded-2xl shadow-xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-          {/* Header */}
+        <div className="bg-white w-full max-w-2xl max-h-[90vh] rounded-2xl shadow-xl flex flex-col overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-gray-50/70">
             <div>
               <h3 className="text-base sm:text-lg font-bold text-gray-900">
@@ -141,6 +137,7 @@ const AdminOrders = () => {
               </p>
             </div>
             <button
+              type="button"
               onClick={handleClose}
               className="text-gray-400 hover:text-gray-600 p-1.5 rounded-lg hover:bg-gray-200 transition-colors"
             >
@@ -148,16 +145,14 @@ const AdminOrders = () => {
             </button>
           </div>
 
-          {/* Modal Body */}
           <div className="p-4 sm:p-6 overflow-y-auto space-y-5 text-xs sm:text-sm">
-            {/* Order Summary & Customer Info Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-gray-50 rounded-xl border border-gray-200">
               <div>
                 <span className="text-gray-400 block text-[11px] uppercase font-semibold">
                   Customer Name
                 </span>
                 <span className="font-bold text-gray-900">
-                  {customer?.name || "N/A"}
+                  {selectedOrder.billingName || customer?.name || "N/A"}
                 </span>
               </div>
 
@@ -175,7 +170,7 @@ const AdminOrders = () => {
                   Phone
                 </span>
                 <span className="text-gray-700 font-medium">
-                  {customer?.phone || "N/A"}
+                  {selectedOrder.billingPhone || customer?.phone || "N/A"}
                 </span>
               </div>
 
@@ -194,7 +189,8 @@ const AdminOrders = () => {
                 </span>
                 <span
                   className={`inline-block mt-0.5 px-2.5 py-0.5 text-xs font-bold rounded-full border ${
-                    statusBadgeColor[selectedOrder.status] || "bg-gray-100 text-gray-800"
+                    statusBadgeColor[selectedOrder.status] ||
+                    "bg-gray-100 text-gray-800"
                   }`}
                 >
                   {selectedOrder.status}
@@ -211,7 +207,6 @@ const AdminOrders = () => {
               </div>
             </div>
 
-            {/* Items List */}
             <div>
               <h4 className="text-sm font-bold text-gray-900 mb-2 flex items-center justify-between">
                 <span>Ordered Items</span>
@@ -222,40 +217,50 @@ const AdminOrders = () => {
 
               {items.length > 0 ? (
                 <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden bg-white">
-                  {items.map((item, index) => (
-                    <div
-                      key={item.orderItemId || index}
-                      className="p-3.5 flex items-center justify-between gap-3 hover:bg-gray-50/50"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={getProductImageUrl(item.productId)}
-                          alt="Product"
-                          onError={(e) => {
-                            e.target.src = "https://placehold.co/80x80?text=Item";
-                          }}
-                          className="w-12 h-12 object-cover rounded-lg bg-gray-100 border border-gray-200 shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <p className="font-semibold text-gray-900 truncate">
-                            Product ID: {item.productId}
+                  {items.map((item, index) => {
+                    const qty = item.quantity || 0;
+                    const lineTotal =
+                      item.totalPrice ?? (item.price || 0) * qty;
+                    const unitPrice =
+                      item.price ?? (qty > 0 ? lineTotal / qty : 0);
+
+                    return (
+                      <div
+                        key={item.orderItemId || index}
+                        className="p-3.5 flex items-center justify-between gap-3 hover:bg-gray-50/50"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={getProductImageUrl(item.productId)}
+                            alt="Product"
+                            onError={(e) => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.src =
+                                "https://placehold.co/80x80?text=Item";
+                            }}
+                            className="w-12 h-12 object-cover rounded-lg bg-gray-100 border border-gray-200 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-semibold text-gray-900 truncate">
+                              Product ID: {item.productId}
+                            </p>
+                            <span className="inline-block mt-0.5 px-2 py-0.5 text-[11px] font-semibold bg-gray-100 text-gray-600 rounded">
+                              Qty: {qty}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <p className="font-bold text-gray-900">
+                            ₹ {Number(lineTotal).toFixed(2)}
                           </p>
-                          <span className="inline-block mt-0.5 px-2 py-0.5 text-[11px] font-semibold bg-gray-100 text-gray-600 rounded">
-                            Qty: {item.quantity}
-                          </span>
+                          <p className="text-[11px] text-gray-400">
+                            ₹ {Number(unitPrice).toFixed(2)} each
+                          </p>
                         </div>
                       </div>
-
-                      <div className="text-right shrink-0">
-                        <p className="font-bold text-gray-900">
-                          ₹ {(item.price * item.quantity).toFixed(2)}
-                        </p>
-                        <p className="text-[11px] text-gray-400">
-                          ₹ {item.price} each
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="text-xs text-gray-400 italic">No items found.</p>
@@ -263,7 +268,6 @@ const AdminOrders = () => {
             </div>
           </div>
 
-          {/* Footer */}
           <div className="px-5 py-3 border-t border-gray-100 bg-gray-50/70 flex justify-end">
             <button
               type="button"
@@ -278,14 +282,12 @@ const AdminOrders = () => {
     );
   };
 
-  /* ---------------- UPDATE ORDER STATUS MODAL ---------------- */
   const updateOrderModal = () => {
     if (!updateShow || !selectedOrder) return null;
 
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs">
-        <div className="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-          {/* Header */}
+        <div className="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-gray-50/70">
             <div>
               <h3 className="font-bold text-gray-900 text-base">
@@ -296,6 +298,7 @@ const AdminOrders = () => {
               </p>
             </div>
             <button
+              type="button"
               onClick={handleUpdateClose}
               className="text-gray-400 hover:text-gray-600 p-1.5 rounded-lg"
             >
@@ -303,7 +306,6 @@ const AdminOrders = () => {
             </button>
           </div>
 
-          {/* Body Form */}
           <form onSubmit={handleOrderUpdate} className="p-5 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
@@ -324,14 +326,15 @@ const AdminOrders = () => {
 
             <div className="p-3 bg-blue-50/60 rounded-xl text-xs text-blue-800 space-y-1">
               <p>
-                <strong>Customer:</strong> {selectedOrder.customerResponseDto?.name || "N/A"}
+                <strong>Customer:</strong>{" "}
+                {selectedOrder.customerResponseDto?.name || "N/A"}
               </p>
               <p>
-                <strong>Total Amount:</strong> ₹ {selectedOrder.totalAmount?.toFixed(2)}
+                <strong>Total Amount:</strong> ₹{" "}
+                {selectedOrder.totalAmount?.toFixed(2)}
               </p>
             </div>
 
-            {/* Footer Buttons */}
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
               <button
                 type="button"
@@ -357,10 +360,8 @@ const AdminOrders = () => {
     );
   };
 
-  /* ---------------- MAIN ORDERS VIEW ---------------- */
   return (
     <div className="w-full max-w-5xl mx-auto py-4 sm:py-6 px-2 sm:px-4">
-      {/* Title */}
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-gray-100 pb-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900 tracking-tight">
@@ -377,12 +378,11 @@ const AdminOrders = () => {
         )}
       </div>
 
-      {/* Orders Infinite Scroll List */}
       {ordersData && ordersData.content?.length > 0 ? (
         <InfiniteScroll
           dataLength={ordersData.content.length}
           next={loadNextPage}
-          hasMore={!ordersData.lastPage}
+          hasMore={!ordersData.last}
           loader={
             <div className="py-6 text-center text-xs font-semibold text-gray-400">
               Loading more orders...
@@ -390,7 +390,7 @@ const AdminOrders = () => {
           }
           endMessage={
             <p className="py-6 text-center text-xs font-semibold text-gray-400">
-              All orders loaded 🎉
+              All orders loaded
             </p>
           }
           className="space-y-4"
@@ -406,7 +406,9 @@ const AdminOrders = () => {
         </InfiniteScroll>
       ) : ordersData && ordersData.content?.length === 0 ? (
         <div className="text-center py-16 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
-          <p className="text-sm font-semibold text-gray-700">No orders placed yet</p>
+          <p className="text-sm font-semibold text-gray-700">
+            No orders placed yet
+          </p>
           <p className="text-xs text-gray-400 mt-1">
             New orders from customers will show up here.
           </p>
@@ -418,7 +420,6 @@ const AdminOrders = () => {
         </div>
       )}
 
-      {/* Modals */}
       {viewOrderModal()}
       {updateOrderModal()}
     </div>

@@ -11,7 +11,7 @@ const SideMenu = () => {
     }`;
 
   return (
-    <aside className="sticky top-5 w-full max-w-xs rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
+    <aside className="sticky top-20 w-full max-w-xs rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
       <nav className="flex flex-col gap-1.5">
         <NavLink to="/admins/home" className={menuItemClass}>
           <GrHome size={18} />
@@ -25,26 +25,27 @@ const SideMenu = () => {
 
         <NavLink to="/admins/products" className={menuItemClass}>
           <FiBox size={18} />
-          <span>Products</span>
+          <span>Add Product</span>
+        </NavLink>
+
+        <NavLink to="/admins/view-products" className={menuItemClass}>
+          <GrCalendar size={18} />
+          <span>View Products</span>
         </NavLink>
 
         <NavLink to="/admins/categories" className={menuItemClass}>
           <FiFolder size={18} />
-          <span>Categories</span>
+          <span>Add Category</span>
+        </NavLink>
+
+        <NavLink to="/admins/view-categories" className={menuItemClass}>
+          <GrCalendar size={18} />
+          <span>View Categories</span>
         </NavLink>
 
         <NavLink to="/admins/customers" className={menuItemClass}>
           <FiUsers size={18} />
           <span>Customers</span>
-        </NavLink>
-
-        <NavLink to="/admins/view-categories" className={menuItemClass}>
-          <GrCalendar size={18} />
-          <span>ViewCategory</span>
-        </NavLink>
-        <NavLink to="/admins/view-products" className={menuItemClass}>
-          <GrCalendar size={18} />
-          <span>ViewProduct</span>
         </NavLink>
       </nav>
     </aside>

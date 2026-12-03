@@ -10,7 +10,7 @@ const parseJwt = (token) => {
         .join("")
     );
     return JSON.parse(jsonPayload);
-  } catch (e) {
+  } catch {
     return null;
   }
 };
@@ -20,8 +20,7 @@ export const doLoginLocalStorage = (data) => {
   const token = data.token || data.accessToken || data.jwtToken;
   const decoded = token ? parseJwt(token) : null;
 
-  // Extract roles from response or JWT payload
-  const roles =
+  const rawRoles =
     data.roles ||
     data.user?.roles ||
     decoded?.roles ||
@@ -31,13 +30,13 @@ export const doLoginLocalStorage = (data) => {
       : []);
 
   const normalizedData = {
-    token: token,
+    token,
     user: {
       id: data.customerId || data.id || data.user?.id || decoded?.sub,
       name: data.name || data.user?.name,
-      email: data.email || data.user?.email,
+      email: data.email || data.user?.email || decoded?.email,
       phone: data.phone || data.user?.phone,
-      roles: Array.isArray(roles) ? roles : [roles],
+      roles: Array.isArray(rawRoles) ? rawRoles : rawRoles ? [rawRoles] : [],
     },
   };
 
@@ -45,8 +44,12 @@ export const doLoginLocalStorage = (data) => {
 };
 
 export const getDataFromLocalStorage = () => {
-  const data = localStorage.getItem("userData");
-  return data ? JSON.parse(data) : null;
+  try {
+    const data = localStorage.getItem("userData");
+    return data ? JSON.parse(data) : null;
+  } catch {
+    return null;
+  }
 };
 
 export const getUserFromLocalStorage = () => {
@@ -60,7 +63,14 @@ export const getTokenFromLocalStorage = () => {
 };
 
 export const getLoggedIn = () => {
-  return !!getTokenFromLocalStorage();
+  const token = getTokenFromLocalStorage();
+  if (!token) return false;
+  const decoded = parseJwt(token);
+  if (decoded?.exp && decoded.exp * 1000 < Date.now()) {
+    doLogoutFromLocalStorage();
+    return false;
+  }
+  return true;
 };
 
 export const isAdminUser = () => {

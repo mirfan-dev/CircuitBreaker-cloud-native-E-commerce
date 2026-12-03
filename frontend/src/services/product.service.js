@@ -1,91 +1,98 @@
-// product related api calls
+import { privateAxios, publicAxios } from "./axios.service";
 
-import { privateAxios } from "./axios.service";
-
-
-// create product
-
+// Create product
 export const addProduct = (product) => {
-
-    return privateAxios.post(`/api/products`, product)
-  .then((response) => response.data);
-}
-
-// create product with category
-export const createProductInCategory = (product, categoryId) => {
-  return privateAxios.post(`/api/categories/${categoryId}/products`, product)
+  return privateAxios
+    .post("/api/products", product)
     .then((response) => response.data);
 };
 
-// add product image
+// Create product with category
+export const createProductInCategory = (product, categoryId) => {
+  return privateAxios
+    .post(`/api/categories/${categoryId}/products`, product)
+    .then((response) => response.data);
+};
+
+// Upload product image
 export const addProductImage = (file, productId) => {
-  if (!file) {
-    return;
+  if (!file || !productId) {
+    return Promise.resolve(null);
   }
 
   const data = new FormData();
-  data.append("productImage", file);
+  data.append("file", file);
 
   return privateAxios
-      .post(`/api/products/image/${productId}`, data)
+    .post(`/api/products/upload-image/${productId}`, data, {
+      headers: { "Content-Type": "multipart/form-data" },
+    })
     .then((response) => response.data);
 };
 
-// get All Products
-
-export const getAllProduct = (pageNumber=0, pageSize=10, sortBy='addedDate', sortDir='desc') => {
-
-      return privateAxios.get(`/api/products?pageNumber=${pageNumber}&pageSize=${pageSize}&sortBy=${sortBy}&sortDir=${sortDir}`)
+// Get all products
+export const getAllProduct = (
+  pageNumber = 0,
+  pageSize = 10,
+  sortBy = "addedDate",
+  sortDir = "desc"
+) => {
+  return publicAxios
+    .get(
+      `/api/products?pageNumber=${pageNumber}&pageSize=${pageSize}&sortBy=${sortBy}&sortDir=${sortDir}`
+    )
     .then((response) => response.data);
-}
+};
 
-// delete product
-
+// Delete product
 export const deleteProduct = (productId) => {
-  return privateAxios.delete(`/api/products/${productId}`)
-  .then((response)=> response.data);
-}
+  return privateAxios
+    .delete(`/api/products/${productId}`)
+    .then((response) => response.data);
+};
 
-// update product
-
+// Update product
 export const updateProduct = (product, productId) => {
-    return privateAxios.put(`/api/products/${productId}`, product)
-  .then((response)=> response.data);
-}
+  return privateAxios
+    .put(`/api/products/${productId}`, product)
+    .then((response) => response.data);
+};
 
-// search product
-
+// Search product
 export const searchProduct = (keyword) => {
-   
-  return privateAxios.get(`/api/products/search/${keyword}`)
-  .then((response)=> response.data);
-}
+  return publicAxios
+    .get(`/api/products/search?keyword=${encodeURIComponent(keyword)}`)
+    .then((response) => response.data);
+};
 
-//update the category of the product
-
+// Update the category of the product
 export const udpateProductCategory = (categoryId, productId) => {
   return privateAxios
     .put(`/api/categories/${categoryId}/products/${productId}`)
     .then((res) => res.data);
 };
 
-
-// get All Live Products
-
-export const getAllLiveProduct = (pageNumber=0, pageSize=10, sortBy='addedDate', sortDir='desc') => {
-
-      return privateAxios.get(`api/products/live?pageNumber=${pageNumber}&pageSize=${pageSize}&sortBy=${sortBy}&sortDir=${sortDir}`)
+// Get all live products
+export const getAllLiveProduct = (
+  pageNumber = 0,
+  pageSize = 10,
+  sortBy = "addedDate",
+  sortDir = "desc"
+) => {
+  return publicAxios
+    .get(
+      `/api/products/live?pageNumber=${pageNumber}&pageSize=${pageSize}&sortBy=${sortBy}&sortDir=${sortDir}`
+    )
     .then((response) => response.data);
-}
+};
 
-// get single product by id
-export const getProductById = async(productId) => {
-  let result = await privateAxios.get(`api/products/${productId}`);
+// Get single product by id
+export const getProductById = async (productId) => {
+  const result = await publicAxios.get(`/api/products/${productId}`);
   return result.data;
-}
+};
 
-// get products of categories
-
+// Get products of categories
 export const getProductOfCategories = async (
   categoryId,
   pageNumber = 0,
@@ -93,9 +100,8 @@ export const getProductOfCategories = async (
   sortBy = "addedDate",
   sortDir = "desc"
 ) => {
-  let result = await privateAxios.get(
+  const result = await publicAxios.get(
     `/api/categories/${categoryId}/products?pageNumber=${pageNumber}&pageSize=${pageSize}&sortBy=${sortBy}&sortDir=${sortDir}`
   );
-
   return result.data;
 };

@@ -15,4 +15,5 @@ public class CartItemRequestDto {
     private String productId;
     private Integer quantity;
     private Double totalPrice;
+    private ProductResponseDto product;
 }

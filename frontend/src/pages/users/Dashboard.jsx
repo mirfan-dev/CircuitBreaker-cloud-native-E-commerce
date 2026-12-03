@@ -1,17 +1,21 @@
 import React, { useContext } from "react";
 import { Navigate, Outlet, NavLink } from "react-router-dom";
 import UserContext from "../../context/user.context";
-import { FiHome, FiUser, FiCalendar, FiShoppingBag } from "react-icons/fi";
+import CartContext from "../../context/CartContext";
+import { FiHome, FiUser, FiShoppingCart, FiShoppingBag } from "react-icons/fi";
 
 const Dashboard = () => {
   const { isLogin, user } = useContext(UserContext);
+  const { cart } = useContext(CartContext);
 
   if (!isLogin) {
     return <Navigate to="/login" replace />;
   }
 
+  const cartCount = cart?.items?.length || 0;
+
   const userLinkClass = ({ isActive }) =>
-    `flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+    `flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${
       isActive
         ? "bg-blue-600 text-white shadow-sm"
         : "text-gray-700 hover:bg-blue-50 hover:text-blue-600"
@@ -33,22 +37,49 @@ const Dashboard = () => {
                   <p className="text-sm font-bold text-gray-900 truncate">
                     {user?.name || "Customer"}
                   </p>
-                  <p className="text-xs text-gray-500 truncate">{user?.email}</p>
+                  <p className="text-xs text-gray-500 truncate">
+                    {user?.email}
+                  </p>
                 </div>
               </div>
 
               {/* Navigation Links */}
               <nav className="flex flex-col gap-1">
                 <NavLink to="/users/home" className={userLinkClass}>
-                  <FiHome size={18} />
-                  <span>Store Catalog</span>
+                  <span className="flex items-center gap-3">
+                    <FiHome size={18} />
+                    <span>Store Catalog</span>
+                  </span>
                 </NavLink>
 
-                <NavLink to={`/users/profile/${user?.id}`} className={userLinkClass}>
-                  <FiUser size={18} />
-                  <span>My Profile </span>
+                <NavLink to="/users/cart" className={userLinkClass}>
+                  <span className="flex items-center gap-3">
+                    <FiShoppingCart size={18} />
+                    <span>My Cart</span>
+                  </span>
+                  {cartCount > 0 && (
+                    <span className="rounded-full bg-blue-100 text-blue-700 px-2 py-0.5 text-xs font-bold">
+                      {cartCount}
+                    </span>
+                  )}
                 </NavLink>
 
+                <NavLink to="/users/orders" className={userLinkClass}>
+                  <span className="flex items-center gap-3">
+                    <FiShoppingBag size={18} />
+                    <span>My Orders</span>
+                  </span>
+                </NavLink>
+
+                <NavLink
+                  to={`/users/profile/${user?.id}`}
+                  className={userLinkClass}
+                >
+                  <span className="flex items-center gap-3">
+                    <FiUser size={18} />
+                    <span>My Profile</span>
+                  </span>
+                </NavLink>
               </nav>
             </div>
           </aside>

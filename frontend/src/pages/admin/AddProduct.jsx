@@ -2,8 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { Editor } from "@tinymce/tinymce-react";
 import { getAllCategroy } from "../../services/category.service";
-import { addProductImage } from "../../services/product.service";
-
+import {
+  addProduct,
+  addProductImage,
+  createProductInCategory,
+} from "../../services/product.service";
 
 const INITIAL_PRODUCT_STATE = {
   title: "",
@@ -66,22 +69,20 @@ const AddProduct = () => {
       return;
     }
 
-    if (product.price <= 0) {
-      toast.success("Invalid Price");
+    if (Number(product.price) <= 0 || Number.isNaN(Number(product.price))) {
+      toast.error("Price must be greater than 0");
       return;
     }
 
-    if (
-      Number(product.discountPercentage) < 0 ||
-      Number(product.discountPercentage) > 100 ||
-      Number(product.discountedPrice) >= Number(product.price)
-    ) {
-      toast.error("Invalid DiscountedPrice");
+    const discount = Number(product.discountPercentage || 0);
+    if (discount < 0 || discount > 100) {
+      toast.error("Discount percentage must be between 0 and 100");
       return;
     }
 
-    if (product.stockQuantity < 1) {
-      toast.error("Quantity must be at least 1");
+    const qty = Number(product.stockQuantity);
+    if (Number.isNaN(qty) || qty < 0) {
+      toast.error("Stock quantity cannot be negative");
       return;
     }
 
@@ -89,18 +90,18 @@ const AddProduct = () => {
       title: product.title.trim(),
       description: product.description,
       price: Number(product.price),
-      discountPercentage: Number(product.discountPercentage),
-      inStock: Boolean(product.inStock),
+      discountPercentage: discount,
+      inStock: Boolean(product.inStock) && qty > 0,
       live: Boolean(product.live),
-      stockQuantity: Number(product.stockQuantity),
+      stockQuantity: qty,
     };
 
     setLoading(true);
     try {
       const data =
         selectedCategoryId === "none"
-          ? await createProduct(productPayload)
-          : await createProductWithCategory(productPayload, selectedCategoryId);
+          ? await addProduct(productPayload)
+          : await createProductInCategory(productPayload, selectedCategoryId);
 
       const createdProductId =
         data?.id || data?.productId || data?.data?.id || data?.data?.productId;
@@ -113,23 +114,22 @@ const AddProduct = () => {
 
       if (!createdProductId) {
         toast.warning(
-          "Product saved, but product ID was missing so image could not be uploaded.",
+          "Product saved, but product ID was missing so image could not be uploaded."
         );
         clearForm();
         return;
       }
 
       try {
-        // Note: product.service.js expects (imageFile, productId)
-        await addProductImage(createdProductId, imageFile);
+        await addProductImage(imageFile, createdProductId);
         toast.success("Product & image uploaded successfully!");
       } catch (uploadError) {
         console.error(
           "Image upload error:",
-          uploadError?.response || uploadError,
+          uploadError?.response || uploadError
         );
         toast.warning(
-          "Product saved! Image upload failed — you can upload the image later while updating the product.",
+          "Product saved! Image upload failed — you can upload the image later while updating the product."
         );
       }
 
@@ -137,7 +137,7 @@ const AddProduct = () => {
     } catch (error) {
       console.error("Create product error:", error?.response || error);
       toast.error(
-        error?.response?.data?.message || "Error in creating product",
+        error?.response?.data?.message || "Error in creating product"
       );
     } finally {
       setLoading(false);
@@ -148,7 +148,12 @@ const AddProduct = () => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (file.type === "image/png" || file.type === "image/jpeg") {
+    if (
+      file.type === "image/png" ||
+      file.type === "image/jpeg" ||
+      file.type === "image/jpg" ||
+      file.type === "image/webp"
+    ) {
       const reader = new FileReader();
       reader.onload = (r) => {
         setImagePreview(r.target.result);
@@ -156,7 +161,7 @@ const AddProduct = () => {
       };
       reader.readAsDataURL(file);
     } else {
-      toast.error("Invalid file! Please select a PNG or JPEG image.");
+      toast.error("Invalid file! Please select a PNG, JPEG, or WebP image.");
       setImageFile(null);
       setImagePreview(null);
       event.target.value = "";
@@ -166,7 +171,6 @@ const AddProduct = () => {
   return (
     <div className="w-full max-w-4xl mx-auto py-4 sm:py-8 px-2 sm:px-6">
       <div className="bg-white rounded-2xl border border-gray-200/90 shadow-sm p-5 sm:p-8">
-        {/* Title */}
         <div className="border-b border-gray-100 pb-4 mb-6 text-center">
           <h2 className="text-xl sm:text-2xl font-extrabold text-gray-900 tracking-tight">
             Add New Product
@@ -177,7 +181,6 @@ const AddProduct = () => {
         </div>
 
         <form onSubmit={submitAddProductForm} className="space-y-5">
-          {/* Product Title */}
           <div>
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
               Product Title *
@@ -192,7 +195,6 @@ const AddProduct = () => {
             />
           </div>
 
-          {/* Price & Discount Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
@@ -201,7 +203,7 @@ const AddProduct = () => {
               <input
                 type="number"
                 step="any"
-                min="0"
+                min="0.01"
                 placeholder="0.00"
                 onChange={(e) => handleFieldChange(e, "price")}
                 value={product.price}
@@ -226,7 +228,6 @@ const AddProduct = () => {
             </div>
           </div>
 
-          {/* Quantity & Category Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
@@ -234,7 +235,7 @@ const AddProduct = () => {
               </label>
               <input
                 type="number"
-                min="1"
+                min="0"
                 placeholder="1"
                 onChange={(e) => handleFieldChange(e, "stockQuantity")}
                 value={product.stockQuantity}
@@ -265,7 +266,6 @@ const AddProduct = () => {
             </div>
           </div>
 
-          {/* Toggle Switches (Live & Stock) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-gray-50/80 rounded-xl border border-gray-200">
             <label className="flex items-center justify-between cursor-pointer">
               <span className="text-sm font-semibold text-gray-800">
@@ -296,7 +296,6 @@ const AddProduct = () => {
             </label>
           </div>
 
-          {/* Product Image Upload & Preview */}
           <div className="p-4 rounded-xl border border-dashed border-gray-300 bg-gray-50/50 space-y-3">
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider">
               Product Image Banner
@@ -318,13 +317,12 @@ const AddProduct = () => {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/png, image/jpeg"
+              accept="image/png, image/jpeg, image/webp"
               onChange={handleFileChange}
               className="w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
             />
           </div>
 
-          {/* Product Description (Rich Text Editor) */}
           <div>
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
               Product Description *
@@ -372,7 +370,6 @@ const AddProduct = () => {
             </div>
           </div>
 
-          {/* Action Buttons (Responsive on Mobile) */}
           <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-3 pt-4 border-t border-gray-100">
             <button
               type="button"

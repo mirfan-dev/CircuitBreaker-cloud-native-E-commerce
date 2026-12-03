@@ -15,5 +15,6 @@ public class CartResponseDto {
     private String cartId;
     private Date createdAt;
     private String customerId;
+    @Builder.Default
     private List<CartItemRequestDto> items = new ArrayList<>();
 }
