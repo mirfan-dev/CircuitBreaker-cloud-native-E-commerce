@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { getAllProducts, searchProducts } from "../../services/product.service";
+import { getAllProduct, searchProduct } from "../../services/product.service";
 import { getProductImageUrl } from "../../services/helper.service";
 import { FiSearch, FiShoppingBag, FiTag } from "react-icons/fi";
 import { toast } from "react-toastify";
@@ -15,9 +15,9 @@ const Home = () => {
     try {
       let data;
       if (query.trim() !== "") {
-        data = await searchProducts(query, pageNo, 9);
+        data = await searchProduct(query, pageNo, 9);
       } else {
-        data = await getAllProducts(pageNo, 9, "name", "asc");
+        data = await getAllProduct(pageNo, 9, "name", "asc");
       }
       setProductsData(data);
       setPage(data.number || 0);

@@ -21,6 +21,14 @@ const AdminHome = () => {
       hoverBorder: "hover:border-amber-400",
     },
     {
+      title: "Products Catalog",
+      description: "Create new products, upload image banners, and manage stock quantities.",
+      icon: <FiBox size={24} />,
+      link: "/admins/view-product",
+      badgeColor: "bg-amber-50 text-amber-600 border-amber-200",
+      hoverBorder: "hover:border-amber-400",
+    },
+    {
       title: "Categories",
       description: "Organize products into hierarchical categories for seamless store navigation.",
       icon: <FiFolder size={24} />,

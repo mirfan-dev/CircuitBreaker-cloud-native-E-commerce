@@ -1,21 +1,24 @@
 package com.axlero.order_service.entity;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import jakarta.persistence.*;
+import lombok.*;
+
+
 
 @Entity
 @Getter@Setter
 @AllArgsConstructor
 @NoArgsConstructor
+@Builder
 public class OrderItem {
+
     @Id
     private String orderItemId;
-    private String orderId;
+    private  Integer quantity;
     private String productId;
-    private Integer quantity;
-    private Double price;
+    private  Double totalPrice;
+
+    @ManyToOne
+    @JoinColumn(name = "order_id")
+    private  Orders order;
 }

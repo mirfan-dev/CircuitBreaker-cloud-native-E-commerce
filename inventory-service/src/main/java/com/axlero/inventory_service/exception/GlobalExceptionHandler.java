@@ -6,6 +6,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -23,17 +24,43 @@ public class GlobalExceptionHandler {
     }
 
 
-    @ExceptionHandler(InventoryNotFoundException.class)
-    public ResponseEntity<Map<String, Object>> hadleNotFound(InventoryNotFoundException ex){
+    @ExceptionHandler(ServiceUnAvailableException.class)
+    public ResponseEntity<Map<String, Object>> handleServiceUnavailable(
+            ServiceUnAvailableException exception) {
 
-        Map<String,Object> map =  Map.of("Error","Not Found","message",ex.getMessage());
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(map);
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "status", 503,
+                        "error", "Service Unavailable",
+                        "message", exception.getMessage()
+                ));
     }
 
-    @ExceptionHandler(InventoryAlreadyExistsException.class)
-    public ResponseEntity<Map<String, Object>> hadleResourceAlreadyExist(InventoryAlreadyExistsException ex){
+    // Business Exception
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<Map<String, Object>> handleBusinessException(
+            BusinessException ex) {
 
-        Map<String,Object> map =  Map.of("Error","Conflict","message",ex.getMessage());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(map);
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                ex.getMessage()
+        );
+    }
+
+    // Common Response Builder
+    private ResponseEntity<Map<String, Object>> buildResponse(
+            HttpStatus status,
+            String message) {
+
+        Map<String, Object> response = new HashMap<>();
+
+        response.put("timestamp", LocalDateTime.now());
+        response.put("status", status.value());
+        response.put("error", status.getReasonPhrase());
+        response.put("message", message);
+
+        return new ResponseEntity<>(response, status);
     }
 }

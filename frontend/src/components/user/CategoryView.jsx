@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { FiGrid } from "react-icons/fi";
-import { getAllCategories } from "../../services/category.service";
+import { getAllCategroy } from "../../services/category.service";
+
 
 const CategoryView = () => {
   const [categories, setCategories] = useState(null);
@@ -11,7 +12,7 @@ const CategoryView = () => {
   }, []);
 
   const loadCategores = (pageNumber, pageSize) => {
-    getAllCategories(pageNumber, pageSize)
+    getAllCategroy(pageNumber, pageSize)
       .then((data) => {
         console.log(data);
         setCategories({ ...data });

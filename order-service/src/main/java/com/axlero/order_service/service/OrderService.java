@@ -1,5 +1,6 @@
 package com.axlero.order_service.service;
 
+
 import com.axlero.order_service.dto.OrderRequestDTO;
 import com.axlero.order_service.dto.OrderResponseDTO;
 import com.axlero.order_service.enums.OrderStatus;
@@ -9,18 +10,17 @@ import java.util.List;
 
 public interface OrderService {
 
-    public OrderResponseDTO placeOrder(OrderRequestDTO requestDTO);
+    //create order
+    OrderResponseDTO placeOrder(OrderRequestDTO OrderResponseDto);
 
-    public void updateOrderStatus(String orderId, OrderStatus orderStatus);
 
     public OrderResponseDTO getOrderById(String orderId);
+    //get orders of user
+    List<OrderResponseDTO> getOrdersByCustomerId(String userId);
 
-    public List<OrderResponseDTO> getOrdersByCustomerId(String customerId);
+    //get orders
+    Page<OrderResponseDTO> getOrders(int pageNumber, int pageSize, String sortBy, String sortDir);
 
-    public Page<OrderResponseDTO> getOrders(
-            int pageNumber,
-            int pageSize,
-            String sortBy,
-            String sortDir);
+    void updateOrderStatus(String orderId, OrderStatus status);
 
 }

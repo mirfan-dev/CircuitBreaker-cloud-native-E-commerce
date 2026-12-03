@@ -12,11 +12,8 @@ public interface CategoryMapper {
 
 
     @Mapping(target = "id",       ignore = true)   // server-generated
-    @Mapping(target = "parentId", source = "parentId")   // String -> String
-    @Mapping(target = "products", ignore = true)   // association, not part of DTO
     Category toEntity(CategoryRequestDto dto);
 
 
-    @Mapping(target = "parentId", source = "parentId")
     CategoryResponseDto toResponseDto(Category entity);
 }

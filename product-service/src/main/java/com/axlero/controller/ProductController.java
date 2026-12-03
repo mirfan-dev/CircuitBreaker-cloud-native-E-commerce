@@ -16,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
@@ -52,17 +53,15 @@ public class ProductController {
     public Page<ProductResponseDto> getAll(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "name") String sortBy,
+            @RequestParam(defaultValue = "addedDate") String sortBy,
             @RequestParam(defaultValue = "asc") String sortDir) {
         return productService.getAllProduct(page, size, sortBy, sortDir);
     }
 
     @GetMapping("/search")
-    public Page<ProductResponseDto> search(
-            @RequestParam String keyword,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return productService.searchProduct(keyword, page, size);
+    public List<ProductResponseDto> search(
+            @RequestParam String keyword) {
+        return productService.searchProduct(keyword);
     }
 
     @GetMapping("/filter")
@@ -100,11 +99,16 @@ public class ProductController {
                 .body(resource);
     }
 
-    @PutMapping("/{id}/reduce-stock")
-    public ResponseEntity<ProductResponseDto> reduceStock(
-            @PathVariable String id,
-            @RequestParam Integer quantity) {
 
-        return ResponseEntity.ok(productService.updateStock(id, quantity));
+    @GetMapping("/live")
+    public ResponseEntity<Page<ProductResponseDto>> getAllLive(
+            @RequestParam(value = "pageNumber", defaultValue = "0", required = false) int pageNumber,
+            @RequestParam(value = "pageSize", defaultValue = "10", required = false) int pageSize,
+            @RequestParam(value = "sortBy", defaultValue = "title", required = false) String sortBy,
+            @RequestParam(value = "sortDir", defaultValue = "asc", required = false) String sortDir
+
+    ) {
+        Page<ProductResponseDto> pageableResponse = productService.getAllLive(pageNumber, pageSize, sortBy, sortDir);
+        return new ResponseEntity<>(pageableResponse, HttpStatus.OK);
     }
 }

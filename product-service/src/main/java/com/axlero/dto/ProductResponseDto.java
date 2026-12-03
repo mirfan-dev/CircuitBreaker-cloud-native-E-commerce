@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.Date;
 
 @AllArgsConstructor
 @NoArgsConstructor
@@ -16,7 +17,7 @@ public class ProductResponseDto {
     private String id;
 
 
-    private String name;
+    private String title;
 
 
     private String description;
@@ -32,11 +33,13 @@ public class ProductResponseDto {
 
     private Boolean inStock;
 
-    private String brand;
+    private Boolean live;
 
     private String imageUrl;
 
     private String categoryId;
+
+    private Date addedDate;
 
     private LocalDateTime createdAt;
 

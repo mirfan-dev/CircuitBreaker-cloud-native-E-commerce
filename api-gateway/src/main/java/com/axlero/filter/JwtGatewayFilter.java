@@ -7,6 +7,7 @@ import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.PathContainer;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -36,6 +37,9 @@ public class JwtGatewayFilter implements GatewayFilter, Ordered {
 
         String path= exchange.getRequest().getURI().getPath();
         String method = exchange.getRequest().getMethod().name();
+
+
+
         if (isPublicUrl(path)) {
             return chain.filter(exchange);
         }
@@ -92,10 +96,10 @@ public class JwtGatewayFilter implements GatewayFilter, Ordered {
 
     private static final Map<String, Map<String, List<String>>> ROLE_API_PERMISSION = Map.of(
             "ADMIN", Map.of(
-                    "GET",    List.of("/api/products", "/api/categories", "/api/order"),
-                    "POST",   List.of("/api/products", "/api/categories", "/api/inventory"),
-                    "PUT",    List.of("/api/products", "/api/categories"),
-                    "DELETE", List.of("/api/products", "/api/categories")
+                    "GET",    List.of("/api/products", "/api/categories", "/api/order","/api/users","/api/cart"),
+                    "POST",   List.of("/api/products", "/api/categories", "/api/inventory","/api/products/upload-image","/api/cart"),
+                    "PUT",    List.of("/api/products", "/api/categories","/api/cart"),
+                    "DELETE", List.of("/api/products", "/api/categories","/api/cart")
             ),
             "USER", Map.of(
                     "GET",  List.of("/api/products", "/api/categories", "/api/inventory"),
