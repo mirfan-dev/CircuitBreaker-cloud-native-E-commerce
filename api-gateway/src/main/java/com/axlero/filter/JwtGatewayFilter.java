@@ -116,7 +116,7 @@ public class JwtGatewayFilter implements GatewayFilter, Ordered {
             )
     );
 
-    private boolean isAuthorized(String role, String userId, String path, String method) {
+    private boolean isAuthorized(String role,String path, String userId,  String method) {
         Map<String, List<String>> permission = ROLE_API_PERMISSION.get(role);
         if (permission == null) {
             return false;
