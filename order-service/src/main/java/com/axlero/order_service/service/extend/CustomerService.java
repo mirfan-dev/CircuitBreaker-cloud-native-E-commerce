@@ -37,22 +37,14 @@ public class CustomerService {
     public CustomerResponseDto getCustomerFallback(
             String userId, Throwable throwable) {
 
-        log.error(
-                "User Service unavailable. Customer ID: {}. Reason: {}",
-                userId,
-                throwable.getMessage(),
-                throwable
-        );
+        log.error("User Service unavailable: {}", throwable.getMessage());
 
         throw new ServiceUnAvailableException(
-                "Cannot place order: User Service is currently unavailable."
+                "User Service is currently unavailable."
         );
     }
 
-    @CircuitBreaker(
-            name = "userService",
-            fallbackMethod = "getAllCustomersFallback"
-    )
+
     public List<CustomerResponseDto> getAll() {
 
         log.info("Fetching all customers");
@@ -66,17 +58,5 @@ public class CustomerService {
                 .block();
     }
 
-    public List<CustomerResponseDto> getAllCustomersFallback(
-            Throwable throwable) {
 
-        log.error(
-                "User Service unavailable while fetching customers. Reason: {}",
-                throwable.getMessage(),
-                throwable
-        );
-
-        throw new ServiceUnAvailableException(
-                "Cannot fetch customers: User Service is currently unavailable."
-        );
-    }
 }

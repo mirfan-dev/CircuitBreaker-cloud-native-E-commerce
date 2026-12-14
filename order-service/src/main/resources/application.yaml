@@ -21,39 +21,39 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
 
 
-eureka:
-  client:
-    service-url:
-      defaultZone: http://localhost:8761/eureka
-  instance:
-    prefer-ip-address: true
-
 resilience4j:
   circuitbreaker:
+    configs:
+      default:
+        registerHealthIndicator: true
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 5s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        minimumNumberOfCalls: 5
+
     instances:
       userService:
-        sliding-window-type: COUNT_BASED
-        sliding-window-size: 10
-        minimum-number-of-calls: 5
-        permitted-number-of-calls-in-half-open-state: 3
-        failure-rate-threshold: 50
-        wait-duration-in-open-state: 10s
-        automatic-transition-from-open-to-half-open-enabled: true
-        ignore-exceptions:
-          - com.axlero.order_service.exception.ResourceNotFoundException
-          - org.springframework.web.reactive.function.client.WebClientResponseException$NotFound
+        baseConfig: default
+
       cartService:
-        sliding-window-type: COUNT_BASED
-        sliding-window-size: 10
-        minimum-number-of-calls: 5
-        permitted-number-of-calls-in-half-open-state: 3
-        failure-rate-threshold: 50
-        wait-duration-in-open-state: 10s
-        automatic-transition-from-open-to-half-open-enabled: true
-        ignore-exceptions:
-          - java.lang.IllegalArgumentException
-          - org.springframework.web.reactive.function.client.WebClientResponseException$NotFound
-          - org.springframework.web.reactive.function.client.WebClientResponseException$BadRequest
+        baseConfig: default
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
+
+
 
 springdoc:
   api-docs:
@@ -62,3 +62,12 @@ springdoc:
   swagger-ui:
     enabled: true
     path: /swagger-ui.html
+
+eureka:
+  instance:
+    prefer-ip-address: true
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+
+#http:localhost:9094/actuator/circuitbreakers

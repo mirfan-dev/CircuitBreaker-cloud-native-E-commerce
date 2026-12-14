@@ -3,7 +3,7 @@ server:
 
 spring:
   application:
-    name: inventory-service
+    name: INVENTORY-SERVICE
 
   datasource:
     url: jdbc:mysql://localhost:3306/inventory-service
@@ -21,37 +21,44 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
 
 eureka:
+  instance:
+    prefer-ip-address: true
   client:
     service-url:
       defaultZone: http://localhost:8761/eureka
-  instance:
-    prefer-ip-address: true
 
+# Resilience4j
 resilience4j:
   circuitbreaker:
+    configs:
+      default:
+        registerHealthIndicator: true
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 5s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        minimumNumberOfCalls: 5
+
     instances:
       userService:
-        sliding-window-type: COUNT_BASED
-        sliding-window-size: 10
-        minimum-number-of-calls: 5
-        permitted-number-of-calls-in-half-open-state: 3
-        failure-rate-threshold: 50
-        wait-duration-in-open-state: 10s
-        automatic-transition-from-open-to-half-open-enabled: true
-        ignore-exceptions:
-          - com.axlero.inventory_service.exception.BusinessException
-          - org.springframework.web.reactive.function.client.WebClientResponseException$NotFound
+        baseConfig: default
+
       productService:
-        sliding-window-type: COUNT_BASED
-        sliding-window-size: 10
-        minimum-number-of-calls: 5
-        permitted-number-of-calls-in-half-open-state: 3
-        failure-rate-threshold: 50
-        wait-duration-in-open-state: 10s
-        automatic-transition-from-open-to-half-open-enabled: true
-        ignore-exceptions:
-          - com.axlero.inventory_service.exception.BusinessException
-          - org.springframework.web.reactive.function.client.WebClientResponseException$NotFound
+        baseConfig: default
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
 
 springdoc:
   api-docs:
@@ -60,3 +67,6 @@ springdoc:
   swagger-ui:
     enabled: true
     path: /swagger-ui.html
+
+
+#http:localhost:9098/actuator/circuitbreakers

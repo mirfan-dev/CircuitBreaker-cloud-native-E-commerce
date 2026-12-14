@@ -34,19 +34,13 @@ public class CartService {
                 .block();
     }
 
-    public CartResponseDto getCartFallback(String cartId, Throwable throwable) {
+    public CartResponseDto getCartFallback(
+            String cartId, Throwable throwable) {
 
-        if (throwable instanceof WebClientResponseException.BadRequest
-                || throwable instanceof WebClientResponseException.NotFound) {
-
-            throw new IllegalArgumentException("Cart not found: " + cartId);
-        }
-
-        log.error("Cart Service unavailable. Cart ID: {}. Reason: {}",
-                cartId, throwable.getMessage(), throwable);
+        log.error("Cart Service unavailable: {}", throwable.getMessage());
 
         throw new ServiceUnAvailableException(
-                "Cannot place order: Cart Service is currently unavailable."
+                "Cart Service is currently unavailable."
         );
     }
 
